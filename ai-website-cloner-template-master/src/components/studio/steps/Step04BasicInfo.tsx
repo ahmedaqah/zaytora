@@ -11,6 +11,7 @@ import { SectionTypographyFields } from "@/components/studio/fields/SectionTypog
 import { ChevronDownIcon, PlusIcon, TrashIcon } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/context/LanguageContext";
+import { prepareGalleryImage } from "@/lib/galleryUpload";
 import { listActiveThankYouSuggestions } from "@/lib/services/thankYouSuggestions.service";
 import type { InvitationDetail } from "@/types/studio";
 import type { ThankYouSuggestionDto } from "@/types/api";
@@ -193,13 +194,10 @@ export function Step04BasicInfo({
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
-    const dataUrl = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result as string);
-      reader.onerror = () => reject(reader.error);
-      reader.readAsDataURL(file);
-    });
-    onChange({ nameImageUrl: dataUrl });
+    // Compress + upload to storage so a short URL is what gets saved (a raw
+    // data URL was never accepted by the API, so the image disappeared from
+    // the final preview). Falls back to an inline copy only if upload fails.
+    onChange({ nameImageUrl: await prepareGalleryImage(value.id, file) });
   }
 
   // Detected once on mount, the same way the reference site surfaces a
@@ -346,7 +344,7 @@ export function Step04BasicInfo({
               </div>
               <button
                 type="button"
-                onClick={() => onChange({ nameImageUrl: null })}
+                onClick={() => onChange({ nameImageUrl: "" })}
                 aria-label={t.deleteImageAria}
                 className="absolute -top-2 -end-2 flex size-5 items-center justify-center rounded-full bg-background text-muted-foreground shadow transition-colors hover:text-rose-700 dark:text-rose-400"
               >

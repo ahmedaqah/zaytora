@@ -52,8 +52,8 @@ export interface InvitationDetail {
   // couple invitation with both names set; a solo invitation ignores it.
   namesLayout?: "horizontal" | "vertical" | null;
   useNameImage: boolean;
-  // Not yet backed by a backend column — persists for the editing session
-  // but won't survive a reload until the API grows a matching field.
+  // Uploaded to R2 (see Step04BasicInfo) and persisted in Invitations.NameImageUrl.
+  // "" clears it on the server (null means "unchanged" under patch semantics).
   nameImageUrl?: string | null;
   eventDateTime?: string | null;
   // Optional end of a time range (e.g. "5:00 PM - 7:00 PM") — null/unset

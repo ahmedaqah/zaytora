@@ -61,6 +61,8 @@ public class Invitation
     // couple invitation with both names set.
     public string? NamesLayout { get; set; }
     public bool UseNameImage { get; set; }
+    // Public URL (R2) of the logo / name image shown in place of the names when UseNameImage is on.
+    public string? NameImageUrl { get; set; }
     public DateTime? EventDateTime { get; set; }
     // Optional end of a time range (e.g. 5:00 PM - 7:00 PM) — null means the
     // event has a single start time only, the original behavior. Same

@@ -554,6 +554,9 @@ namespace Numinds.Api.Migrations
                     b.Property<string>("MusicUrl")
                         .HasColumnType("text");
 
+                    b.Property<string>("NameImageUrl")
+                        .HasColumnType("text");
+
                     b.Property<string>("NamesFont")
                         .HasColumnType("text");
 

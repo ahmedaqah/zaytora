@@ -25,6 +25,8 @@ public class UpdateInvitationRequest
     public int? NamesFontSize { get; set; }
     public string? NamesLayout { get; set; }
     public bool? UseNameImage { get; set; }
+    // null = leave unchanged, "" = clear (same convention as ThankYouImageUrl).
+    public string? NameImageUrl { get; set; }
     public DateTime? EventDateTime { get; set; }
     public DateTime? EventEndDateTime { get; set; }
     // A null EventEndDateTime is indistinguishable from "not provided" under

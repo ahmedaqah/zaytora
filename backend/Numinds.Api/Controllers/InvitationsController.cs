@@ -667,14 +667,14 @@ public class InvitationsController(
     {
         var single = await db.Invitations.AsNoTracking()
             .Where(i => i.Id == id)
-            .Select(i => new { i.ThankYouImageUrl, i.GiftQrImageUrl })
+            .Select(i => new { i.ThankYouImageUrl, i.GiftQrImageUrl, i.NameImageUrl })
             .FirstOrDefaultAsync(cancellationToken);
         if (single is null)
         {
             return NotFound();
         }
 
-        var urls = new List<string?> { single.ThankYouImageUrl, single.GiftQrImageUrl };
+        var urls = new List<string?> { single.ThankYouImageUrl, single.GiftQrImageUrl, single.NameImageUrl };
 
         urls.AddRange(await db.Database
             .SqlQueryRaw<string>(
@@ -807,6 +807,7 @@ public class InvitationsController(
         var oldGalleryImagesJson = invitation.GalleryImagesJson;
         var oldThankYouImageUrl = invitation.ThankYouImageUrl;
         var oldGiftQrImageUrl = invitation.GiftQrImageUrl;
+        var oldNameImageUrl = invitation.NameImageUrl;
 
         if (request.TemplateId is not null)
         {
@@ -835,6 +836,7 @@ public class InvitationsController(
         if (request.NamesFontSize is not null) invitation.NamesFontSize = request.NamesFontSize;
         if (request.NamesLayout is not null) invitation.NamesLayout = request.NamesLayout;
         if (request.UseNameImage is not null) invitation.UseNameImage = request.UseNameImage.Value;
+        if (request.NameImageUrl is not null) invitation.NameImageUrl = request.NameImageUrl;
         if (request.EventDateTime is not null)
         {
             // The studio's <input type="datetime-local"> sends a bare
@@ -995,6 +997,10 @@ public class InvitationsController(
         {
             await storage.DeleteAsync(oldThankYouImageUrl, cancellationToken);
         }
+        if (!string.IsNullOrWhiteSpace(oldNameImageUrl) && oldNameImageUrl != invitation.NameImageUrl)
+        {
+            await storage.DeleteAsync(oldNameImageUrl, cancellationToken);
+        }
         if (!string.IsNullOrWhiteSpace(oldGiftQrImageUrl) && oldGiftQrImageUrl != invitation.GiftQrImageUrl)
         {
             await storage.DeleteAsync(oldGiftQrImageUrl, cancellationToken);
@@ -1150,6 +1156,7 @@ public class InvitationsController(
         urlsToDelete.AddRange(capturedPhotoUrls);
         urlsToDelete.Add(invitation.ThankYouImageUrl);
         urlsToDelete.Add(invitation.GiftQrImageUrl);
+        urlsToDelete.Add(invitation.NameImageUrl);
         await Task.WhenAll(urlsToDelete
             .Where(url => !string.IsNullOrWhiteSpace(url))
             .Select(url => storage.DeleteAsync(url, cancellationToken)));
@@ -1525,6 +1532,7 @@ public class InvitationsController(
         NamesFontSize = invitation.NamesFontSize,
         NamesLayout = invitation.NamesLayout,
         UseNameImage = invitation.UseNameImage,
+        NameImageUrl = invitation.NameImageUrl,
         EventDateTime = invitation.EventDateTime,
         EventEndDateTime = invitation.EventEndDateTime,
         Timezone = invitation.Timezone,

@@ -27,6 +27,7 @@ public class InvitationDetailDto
     public int? NamesFontSize { get; set; }
     public string? NamesLayout { get; set; }
     public bool UseNameImage { get; set; }
+    public string? NameImageUrl { get; set; }
     public DateTime? EventDateTime { get; set; }
     public DateTime? EventEndDateTime { get; set; }
     public string? Timezone { get; set; }
