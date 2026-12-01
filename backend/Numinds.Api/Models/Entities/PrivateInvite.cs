@@ -32,6 +32,9 @@ public class PrivateInvite
     public bool IsCustomerTemplate { get; set; }
     public string? EditableFieldsJson { get; set; }
 
+    // The picture shown on the template's card in the customers' catalog (phone-frame card, like the studio's).
+    public string? TemplateCoverUrl { get; set; }
+
     // Set on a customer's copy: the template it was started from.
     public string? SourceTemplateSlug { get; set; }
 

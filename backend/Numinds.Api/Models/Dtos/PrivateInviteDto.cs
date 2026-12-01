@@ -17,6 +17,7 @@ public class PrivateInviteDto
     public bool IsCustomerTemplate { get; set; }
     public List<string> EditableFields { get; set; } = [];
     public string? SourceTemplateSlug { get; set; }
+    public string? TemplateCoverUrl { get; set; }
 
     // Filled for admins only (GET /api/private-invites): e-mail of the customer account it was handed to, if any.
     public string? OwnerEmail { get; set; }

@@ -1966,6 +1966,9 @@ namespace Numinds.Api.Migrations
                     b.Property<string>("SourceTemplateSlug")
                         .HasColumnType("text");
 
+                    b.Property<string>("TemplateCoverUrl")
+                        .HasColumnType("text");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(200)

@@ -39,6 +39,8 @@ public class PrivateTemplateMarkRequest
 {
     public bool IsTemplate { get; set; }
     public List<string> EditableFields { get; set; } = [];
+    // The card picture (an uploaded image URL from our storage); empty / null removes it.
+    public string? CoverImageUrl { get; set; }
 }
 
 public class PrivateTemplateSettingsDto

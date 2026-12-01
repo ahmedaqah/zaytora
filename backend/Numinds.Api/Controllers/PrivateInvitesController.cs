@@ -148,6 +148,7 @@ public partial class PrivateInvitesController(
         }
 
         var urls = CollectUploadedUrls(row.ConfigJson);
+        if (!string.IsNullOrWhiteSpace(row.TemplateCoverUrl)) urls.Add(row.TemplateCoverUrl);
         db.PrivateInvites.Remove(row);
         await db.SaveChangesAsync(cancellationToken);
 
@@ -330,6 +331,7 @@ public partial class PrivateInvitesController(
             IsCustomerTemplate = row.IsCustomerTemplate,
             EditableFields = ReadEditableFields(row.EditableFieldsJson),
             SourceTemplateSlug = row.SourceTemplateSlug,
+            TemplateCoverUrl = row.TemplateCoverUrl,
         };
     }
 

@@ -160,7 +160,7 @@ public class PrivateTemplatesController(
     // ---- Admin: choose templates ----
 
     // PUT /api/private-templates/admin/templates/{slug}: mark / unmark an invitation as a customer template and
-    // choose its editable fields. A template is never shown without a watermark and never takes guest answers.
+    // choose its editable fields and card picture. A template is never shown without a watermark and never takes guest answers.
     [HttpPut("admin/templates/{slug}")]
     [Authorize(Roles = Roles.Admin)]
     public async Task<IActionResult> MarkTemplate(string slug, [FromBody] PrivateTemplateMarkRequest request, CancellationToken ct)
@@ -182,9 +182,26 @@ public class PrivateTemplatesController(
             return BadRequest(new { message = "Choose at least one field customers can edit." });
         }
 
+        // The card picture: one of our own uploaded images, or none. It is dropped together with the template flag.
+        var cover = request.IsTemplate ? (request.CoverImageUrl ?? string.Empty).Trim() : string.Empty;
+        if (cover.Length > 0
+            && (PrivateTemplateCatalog.Validate(new PrivateTemplateField("templateCover", "Card picture", "image"), cover) is not null
+                || !IsOwnStorageUrl(cover)))
+        {
+            return BadRequest(new { message = "Upload the card picture first." });
+        }
+        var oldCover = row.TemplateCoverUrl;
+        var newCover = cover.Length > 0 ? cover : null;
+
         row.IsCustomerTemplate = request.IsTemplate;
         row.EditableFieldsJson = request.IsTemplate ? JsonSerializer.Serialize(fields) : null;
+        row.TemplateCoverUrl = newCover;
         await db.SaveChangesAsync(ct);
+
+        if (!string.IsNullOrWhiteSpace(oldCover) && oldCover != newCover)
+        {
+            await storage.DeleteAsync(oldCover, ct);
+        }
         return NoContent();
     }
 
@@ -211,7 +228,8 @@ public class PrivateTemplatesController(
             {
                 Slug = r.Slug,
                 Title = r.Title,
-                CoverImage = PrivateTemplateCatalog.Read(root, "ogImage")
+                CoverImage = r.TemplateCoverUrl
+                    ?? PrivateTemplateCatalog.Read(root, "ogImage")
                     ?? PrivateTemplateCatalog.Read(root, "media.bgPoster")
                     ?? PrivateTemplateCatalog.Read(root, "media.coverPoster"),
                 Name1 = PrivateTemplateCatalog.Read(root, "hero.name1"),
@@ -382,8 +400,9 @@ public class PrivateTemplatesController(
 
         var row = await db.PrivateInvites.AsNoTracking().FirstOrDefaultAsync(i => i.Slug == slug, ct);
         if (row is null) return NotFound();
-        var isAdmin = User.IsInRole(Roles.Admin);
-        if (row.IsCustomerTemplate ? !isAdmin : await LoadOwnCopyAsync(slug, track: false, ct) is null)
+        // A template can be previewed (watermarked) by anyone who may use the feature, so a customer can look at it
+        // before choosing; a copy only by its owner or an admin.
+        if (!row.IsCustomerTemplate && await LoadOwnCopyAsync(slug, track: false, ct) is null)
         {
             return NotFound();
         }

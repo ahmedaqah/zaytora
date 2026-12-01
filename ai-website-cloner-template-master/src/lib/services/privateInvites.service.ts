@@ -23,6 +23,8 @@ export interface PrivateInviteDto {
   isCustomerTemplate?: boolean;
   editableFields?: string[];
   sourceTemplateSlug?: string | null;
+  // Picture on a customer template's card.
+  templateCoverUrl?: string | null;
 }
 
 // Admin — every saved invitation, newest edit first.

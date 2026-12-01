@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckIcon, CopyIcon, EyeIcon, LoaderIcon } from "@/components/icons";
+import { PrivateTemplateCardView } from "@/components/private-templates/PrivateTemplateCardView";
 import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { ApiError } from "@/lib/api/client";
@@ -28,6 +29,8 @@ const COPY = {
     pickHint: "اختر تصميماً جاهزاً، ثم عدّل الأسماء والتاريخ والمكان فقط.",
     noTemplates: "لا توجد قوالب متاحة حالياً.",
     start: "ابدأ بهذا القالب",
+    select: "اختر",
+    preview: "معاينة",
     starting: "جاري التجهيز…",
     mine: "دعواتي قيد التصميم",
     continue: "متابعة",
@@ -62,6 +65,8 @@ const COPY = {
     pickHint: "Pick a ready-made design, then edit only the names, date and venue.",
     noTemplates: "No templates are available right now.",
     start: "Start with this template",
+    select: "Select",
+    preview: "Preview",
     starting: "Preparing…",
     mine: "My invitations in progress",
     continue: "Continue",
@@ -157,6 +162,18 @@ function TemplatePicker({ onOpen, t }: { onOpen: (slug: string) => void; t: Copy
     }
   }
 
+  // The window is opened first (inside the click) and pointed at the link afterwards, so pop-up blockers allow it.
+  async function preview(slug: string) {
+    const win = window.open("", "_blank");
+    try {
+      const { url } = await createPrivatePreviewLink(slug);
+      if (win) win.location.href = url;
+    } catch (e) {
+      win?.close();
+      setError(messageOf(e, t.loadError));
+    }
+  }
+
   if (templates === null) {
     return <LoaderIcon className="size-6 animate-spin text-muted-foreground" />;
   }
@@ -171,27 +188,17 @@ function TemplatePicker({ onOpen, t }: { onOpen: (slug: string) => void; t: Copy
 
       {templates.length === 0 && !error && <p className="text-sm text-muted-foreground">{t.noTemplates}</p>}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-2 justify-items-center gap-6 md:grid-cols-4">
         {templates.map((tpl) => (
-          <div key={tpl.slug} className="overflow-hidden rounded-2xl border border-border bg-card">
-            {tpl.coverImage ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={tpl.coverImage} alt="" className="h-48 w-full object-cover" />
-            ) : (
-              <div className="h-48 w-full bg-background" />
-            )}
-            <div className="space-y-3 p-4">
-              <p className="font-medium text-foreground">{tpl.title}</p>
-              <button
-                type="button"
-                disabled={startingSlug !== null}
-                onClick={() => void start(tpl.slug)}
-                className="w-full rounded-xl bg-[#C8A24A] px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
-              >
-                {startingSlug === tpl.slug ? t.starting : t.start}
-              </button>
-            </div>
-          </div>
+          <PrivateTemplateCardView
+            key={tpl.slug}
+            template={tpl}
+            starting={startingSlug === tpl.slug}
+            disabled={startingSlug !== null}
+            onSelect={() => void start(tpl.slug)}
+            onPreview={() => void preview(tpl.slug)}
+            labels={{ select: t.select, preview: t.preview, starting: t.starting }}
+          />
         ))}
       </div>
 

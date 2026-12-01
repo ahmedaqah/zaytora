@@ -1,11 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { CheckIcon, LoaderIcon } from "@/components/icons";
-import { PrivateTemplateStudio } from "@/components/private-templates/PrivateTemplateStudio";
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { CheckIcon, ExternalLinkIcon, LoaderIcon } from "@/components/icons";
 import { useLanguage } from "@/context/LanguageContext";
 import { ApiError } from "@/lib/api/client";
-import { listPrivateInvites, type PrivateInviteDto } from "@/lib/services/privateInvites.service";
+import { listPrivateInvites, uploadPrivateInviteMedia, type PrivateInviteDto } from "@/lib/services/privateInvites.service";
 import {
   createPrivatePreviewLink,
   getPrivateTemplatesSettings,
@@ -34,10 +34,17 @@ const COPY = {
     removeTemplate: "إلغاء القالب",
     previewMarked: "معاينة بعلامة مائية",
     chooseFields: "الحقول التي يحق للزبون تعديلها",
+    coverTitle: "صورة بطاقة القالب (تظهر للزبائن في الكتالوج)",
+    coverHint: "يفضّل لقطة عمودية جميلة من الدعوة (JPG أو PNG أو WebP).",
+    coverUpload: "رفع صورة",
+    coverUploading: "جاري الرفع…",
+    coverRemove: "إزالة",
     saveTemplate: "حفظ القالب",
     cancel: "إلغاء",
     saved: "تم الحفظ",
     trialTitle: "جرّب كأنك زبون",
+    trialHint: "تفتح صفحة الزبائن نفسها (/private-studio) وتمر بالخطوات نفسها: اختيار القالب، تعبئة الحقول، المعاينة، ثم الدفع.",
+    trialOpen: "افتح تجربة الزبون",
     errorGeneric: "حدث خطأ، حاول مرة أخرى.",
   },
   en: {
@@ -57,10 +64,17 @@ const COPY = {
     removeTemplate: "Remove template",
     previewMarked: "Watermarked preview",
     chooseFields: "Fields the customer may edit",
+    coverTitle: "Template card picture (shown to customers in the catalog)",
+    coverHint: "A good vertical shot of the invitation works best (JPG, PNG or WebP).",
+    coverUpload: "Upload picture",
+    coverUploading: "Uploading…",
+    coverRemove: "Remove",
     saveTemplate: "Save template",
     cancel: "Cancel",
     saved: "Saved",
     trialTitle: "Try it as a customer",
+    trialHint: "Opens the customers' own page (/private-studio) with the same steps: pick a template, fill the fields, preview, pay.",
+    trialOpen: "Open the customer experience",
     errorGeneric: "Something went wrong, please try again.",
   },
 };
@@ -75,6 +89,9 @@ export default function AdminPrivateTemplatesPage() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const [savedSlug, setSavedSlug] = useState<string | null>(null);
+  const [cover, setCover] = useState("");
+  const [coverUploading, setCoverUploading] = useState(false);
+  const coverInput = useRef<HTMLInputElement>(null);
 
   const reload = useCallback(async () => {
     try {
@@ -105,12 +122,29 @@ export default function AdminPrivateTemplatesPage() {
   function startEditing(invite: PrivateInviteDto) {
     setEditing(invite.slug);
     setSelected(new Set(invite.editableFields ?? []));
+    setCover(invite.templateCoverUrl ?? "");
+  }
+
+  async function uploadCover(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setCoverUploading(true);
+    setError(null);
+    try {
+      const { url } = await uploadPrivateInviteMedia(file);
+      setCover(url);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : t.errorGeneric);
+    } finally {
+      setCoverUploading(false);
+    }
   }
 
   async function saveTemplate(slug: string, isTemplate: boolean) {
     setError(null);
     try {
-      await markPrivateTemplate(slug, isTemplate, isTemplate ? [...selected] : []);
+      await markPrivateTemplate(slug, isTemplate, isTemplate ? [...selected] : [], isTemplate ? cover : "");
       setEditing(null);
       setSavedSlug(slug);
       await reload();
@@ -226,6 +260,36 @@ export default function AdminPrivateTemplatesPage() {
                     </label>
                   ))}
                 </div>
+                <div className="space-y-2 border-t border-border pt-3">
+                  <p className="text-xs font-medium text-muted-foreground">{t.coverTitle}</p>
+                  <p className="text-xs text-muted-foreground">{t.coverHint}</p>
+                  <div className="flex items-center gap-3">
+                    {cover && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={cover} alt="" className="h-28 w-14 rounded-lg border border-border object-cover" />
+                    )}
+                    <input
+                      ref={coverInput}
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      className="hidden"
+                      onChange={uploadCover}
+                    />
+                    <button
+                      type="button"
+                      disabled={coverUploading}
+                      onClick={() => coverInput.current?.click()}
+                      className="rounded-xl border border-border px-3 py-1.5 text-xs font-medium hover:border-[#C8A24A] disabled:opacity-60"
+                    >
+                      {coverUploading ? t.coverUploading : t.coverUpload}
+                    </button>
+                    {cover && (
+                      <button type="button" onClick={() => setCover("")} className="text-xs text-muted-foreground hover:text-foreground">
+                        {t.coverRemove}
+                      </button>
+                    )}
+                  </div>
+                </div>
                 <div className="flex gap-2">
                   <button
                     type="button"
@@ -251,7 +315,15 @@ export default function AdminPrivateTemplatesPage() {
 
       <section className="space-y-3">
         <h2 className="text-sm font-semibold text-foreground">{t.trialTitle}</h2>
-        <PrivateTemplateStudio />
+        <p className="text-xs text-muted-foreground">{t.trialHint}</p>
+        <Link
+          href="/private-studio"
+          target="_blank"
+          className="inline-flex items-center gap-2 rounded-xl bg-[#C8A24A] px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+        >
+          <ExternalLinkIcon className="size-4" />
+          {t.trialOpen}
+        </Link>
       </section>
     </div>
   );
