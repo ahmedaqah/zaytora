@@ -1,0 +1,104 @@
+import { apiClient, ApiError } from "@/lib/api/client";
+import { API_BASE_URL } from "@/lib/api/config";
+
+// Customer-designed private invitations: an admin marks an invitation as a template and picks the fields a customer
+// may change; the customer starts a copy, edits only those fields, previews it watermarked and pays to unlock it.
+// While the "available to customers" switch is off every call below answers 404 to non-admins.
+
+export type TemplateFieldType = "text" | "textarea" | "datetime" | "phone" | "url" | "image" | "audio";
+
+export interface TemplateFieldCatalogItem {
+  path: string;
+  label: string;
+  type: TemplateFieldType;
+}
+
+export interface PrivateTemplateCard {
+  slug: string;
+  title: string;
+  coverImage?: string | null;
+  name1?: string | null;
+  name2?: string | null;
+}
+
+export interface PrivateTemplateField extends TemplateFieldCatalogItem {
+  value: string;
+}
+
+export interface PrivateTemplateCopy {
+  slug: string;
+  title: string;
+  paymentStatus: "paid" | "unpaid" | "pending";
+  sourceTemplateSlug?: string | null;
+  fields: PrivateTemplateField[];
+}
+
+export function getPrivateTemplatesSettings() {
+  return apiClient.get<{ publicEnabled: boolean }>("/private-templates/settings");
+}
+
+// Admin
+export function setPrivateTemplatesPublic(publicEnabled: boolean) {
+  return apiClient.put<{ publicEnabled: boolean }>("/private-templates/settings", { publicEnabled });
+}
+
+export function getTemplateFieldCatalog() {
+  return apiClient.get<TemplateFieldCatalogItem[]>("/private-templates/catalog");
+}
+
+// Admin — mark / unmark an invitation as a customer template and choose its editable fields.
+export function markPrivateTemplate(slug: string, isTemplate: boolean, editableFields: string[]) {
+  return apiClient.put<void>(`/private-templates/admin/templates/${encodeURIComponent(slug)}`, {
+    isTemplate,
+    editableFields,
+  });
+}
+
+export function listPrivateTemplates() {
+  return apiClient.get<PrivateTemplateCard[]>("/private-templates");
+}
+
+export function startPrivateTemplate(slug: string) {
+  return apiClient.post<{ slug: string }>(`/private-templates/start/${encodeURIComponent(slug)}`, {});
+}
+
+export function getPrivateTemplateCopy(slug: string) {
+  return apiClient.get<PrivateTemplateCopy>(`/private-templates/mine/${encodeURIComponent(slug)}`);
+}
+
+export function savePrivateTemplateCopy(slug: string, values: Record<string, string>) {
+  return apiClient.put<void>(`/private-templates/mine/${encodeURIComponent(slug)}`, { values }, { timeoutMs: 30_000 });
+}
+
+// A short-lived link to the watermarked page of a copy (or of a template, for an admin).
+export function createPrivatePreviewLink(slug: string) {
+  return apiClient.post<{ url: string }>(`/private-templates/preview-link/${encodeURIComponent(slug)}`, {});
+}
+
+// Admin trial only — marks a copy as paid, to see what the customer gets after paying.
+export function simulatePrivateTemplatePayment(slug: string) {
+  return apiClient.post<void>(`/private-templates/mine/${encodeURIComponent(slug)}/simulate-payment`, {});
+}
+
+// A customer's own photo / music for an image or audio field. Raw multipart fetch (apiClient always JSON-encodes).
+export async function uploadPrivateTemplateMedia(file: File): Promise<{ url: string }> {
+  const formData = new FormData();
+  formData.append("file", file);
+
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}/private-templates/media`, {
+      method: "POST",
+      credentials: "include",
+      body: formData,
+    });
+  } catch (error) {
+    throw new ApiError(error instanceof Error ? error.message : "Network error uploading file", 0);
+  }
+
+  const payload = await response.json().catch(() => undefined);
+  if (!response.ok) {
+    throw new ApiError(payload?.message ?? response.statusText, response.status, payload);
+  }
+  return payload as { url: string };
+}

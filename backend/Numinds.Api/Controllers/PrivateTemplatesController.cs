@@ -1,0 +1,424 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Numinds.Api.Data;
+using Numinds.Api.Models;
+using Numinds.Api.Models.Dtos;
+using Numinds.Api.Models.Entities;
+using Numinds.Api.Services;
+
+namespace Numinds.Api.Controllers;
+
+// Customer-designed private invitations. An admin marks a hand-built invitation as a template and chooses which
+// fields a customer may change; the customer starts a copy, edits only those fields, previews it with a watermark
+// and, once it is paid, gets the clean public link.
+//
+// Everything customers can reach here is behind the "private-templates-public" switch (SiteFlags), which is off
+// until an admin turns it on: while it is off every endpoint answers 404 to non-admins, so the feature can be
+// tried from the admin panel alone.
+[ApiController]
+[Route("api/private-templates")]
+public class PrivateTemplatesController(
+    NumindsDbContext db,
+    IFileStorageService storage,
+    Microsoft.AspNetCore.Identity.UserManager<ApplicationUser> userManager,
+    IConfiguration configuration,
+    IDataProtectionProvider dataProtection) : ControllerBase
+{
+    public const string PublicFlagKey = "private-templates-public";
+    private const int MaxOpenCopiesPerUser = 10;
+    private const long MaxImageBytes = 8 * 1024 * 1024;
+    private const long MaxAudioBytes = 15 * 1024 * 1024;
+    private const string MediaFolder = "private-invites";
+
+    private static readonly Dictionary<string, string> ImageTypes = new()
+    {
+        ["image/png"] = ".png",
+        ["image/jpeg"] = ".jpg",
+        ["image/webp"] = ".webp",
+    };
+
+    private static readonly Dictionary<string, string> AudioTypes = new()
+    {
+        ["audio/mpeg"] = ".mp3",
+        ["audio/mp3"] = ".mp3",
+        ["audio/mp4"] = ".m4a",
+        ["audio/aac"] = ".aac",
+    };
+
+    private string FrontendBaseUrl => configuration["Frontend:BaseUrl"] ?? "http://localhost:3000";
+
+    private async Task<bool> PublicEnabledAsync(CancellationToken ct) =>
+        await db.SiteFlags.AsNoTracking().AnyAsync(f => f.Key == PublicFlagKey && f.Enabled, ct);
+
+    // Admins can always use the feature; everyone else only once the switch is on.
+    private async Task<bool> CanUseAsync(CancellationToken ct) =>
+        User.IsInRole(Roles.Admin) || await PublicEnabledAsync(ct);
+
+    private async Task<Guid?> CurrentUserIdAsync()
+    {
+        if (User.Identity?.IsAuthenticated != true) return null;
+        var user = await userManager.GetUserAsync(User);
+        return user?.Id;
+    }
+
+    // The owner of a copy (or an admin); null when the caller may not touch it.
+    private async Task<PrivateInvite?> LoadOwnCopyAsync(string slug, bool track, CancellationToken ct)
+    {
+        var userId = await CurrentUserIdAsync();
+        if (userId is null) return null;
+        var query = track ? db.PrivateInvites.AsQueryable() : db.PrivateInvites.AsNoTracking();
+        var row = await query.FirstOrDefaultAsync(i => i.Slug == slug, ct);
+        if (row is null || row.IsCustomerTemplate) return null;
+        return row.OwnerUserId == userId || User.IsInRole(Roles.Admin) ? row : null;
+    }
+
+    private static List<string> ReadEditable(PrivateInvite row)
+    {
+        if (string.IsNullOrWhiteSpace(row.EditableFieldsJson)) return [];
+        try
+        {
+            return JsonSerializer.Deserialize<List<string>>(row.EditableFieldsJson) ?? [];
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
+    }
+
+    // ---- Switch ----
+
+    // GET /api/private-templates/settings: whether customers can use the feature (public, a single boolean).
+    [HttpGet("settings")]
+    public async Task<ActionResult<PrivateTemplateSettingsDto>> GetSettings(CancellationToken ct) =>
+        Ok(new PrivateTemplateSettingsDto { PublicEnabled = await PublicEnabledAsync(ct) });
+
+    [HttpPut("settings")]
+    [Authorize(Roles = Roles.Admin)]
+    public async Task<ActionResult<PrivateTemplateSettingsDto>> SetSettings([FromBody] PrivateTemplateSettingsDto request, CancellationToken ct)
+    {
+        var flag = await db.SiteFlags.FirstOrDefaultAsync(f => f.Key == PublicFlagKey, ct);
+        if (flag is null)
+        {
+            flag = new SiteFlag { Key = PublicFlagKey };
+            db.SiteFlags.Add(flag);
+        }
+        flag.Enabled = request.PublicEnabled;
+        flag.UpdatedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync(ct);
+        return Ok(new PrivateTemplateSettingsDto { PublicEnabled = flag.Enabled });
+    }
+
+    // GET /api/private-templates/catalog: every field a template may open for customers.
+    [HttpGet("catalog")]
+    [Authorize]
+    public async Task<ActionResult<IEnumerable<PrivateTemplateFieldCatalogDto>>> GetCatalog(CancellationToken ct)
+    {
+        if (!await CanUseAsync(ct)) return NotFound();
+        return Ok(PrivateTemplateCatalog.Fields.Select(f => new PrivateTemplateFieldCatalogDto { Path = f.Path, Label = f.Label, Type = f.Type }));
+    }
+
+    // ---- Admin: choose templates ----
+
+    // PUT /api/private-templates/admin/templates/{slug}: mark / unmark an invitation as a customer template and
+    // choose its editable fields. A template is never shown without a watermark and never takes guest answers.
+    [HttpPut("admin/templates/{slug}")]
+    [Authorize(Roles = Roles.Admin)]
+    public async Task<IActionResult> MarkTemplate(string slug, [FromBody] PrivateTemplateMarkRequest request, CancellationToken ct)
+    {
+        var row = await db.PrivateInvites.FirstOrDefaultAsync(i => i.Slug == slug, ct);
+        if (row is null) return NotFound(new { message = "Invitation not found." });
+        if (row.SourceTemplateSlug is not null)
+        {
+            return BadRequest(new { message = "A customer's copy cannot be a template." });
+        }
+
+        var fields = request.EditableFields.Distinct().ToList();
+        if (fields.Any(path => PrivateTemplateCatalog.Find(path) is null))
+        {
+            return BadRequest(new { message = "Unknown field." });
+        }
+        if (request.IsTemplate && fields.Count == 0)
+        {
+            return BadRequest(new { message = "Choose at least one field customers can edit." });
+        }
+
+        row.IsCustomerTemplate = request.IsTemplate;
+        row.EditableFieldsJson = request.IsTemplate ? JsonSerializer.Serialize(fields) : null;
+        await db.SaveChangesAsync(ct);
+        return NoContent();
+    }
+
+    // ---- Customer flow ----
+
+    // GET /api/private-templates: the templates a customer can start from.
+    [HttpGet]
+    [Authorize]
+    public async Task<ActionResult<IEnumerable<PrivateTemplateCardDto>>> List(CancellationToken ct)
+    {
+        if (!await CanUseAsync(ct)) return NotFound();
+
+        var rows = await db.PrivateInvites.AsNoTracking()
+            .Where(i => i.IsCustomerTemplate)
+            .OrderByDescending(i => i.UpdatedAt)
+            .ToListAsync(ct);
+
+        var cards = new List<PrivateTemplateCardDto>();
+        foreach (var r in rows)
+        {
+            JsonNode? root = null;
+            try { root = JsonNode.Parse(r.ConfigJson); } catch (JsonException) { }
+            cards.Add(new PrivateTemplateCardDto
+            {
+                Slug = r.Slug,
+                Title = r.Title,
+                CoverImage = PrivateTemplateCatalog.Read(root, "ogImage")
+                    ?? PrivateTemplateCatalog.Read(root, "media.bgPoster")
+                    ?? PrivateTemplateCatalog.Read(root, "media.coverPoster"),
+                Name1 = PrivateTemplateCatalog.Read(root, "hero.name1"),
+                Name2 = PrivateTemplateCatalog.Read(root, "hero.name2"),
+            });
+        }
+        return Ok(cards);
+    }
+
+    // POST /api/private-templates/start/{slug}: makes the signed-in user their own copy of a template.
+    [HttpPost("start/{slug}")]
+    [Authorize]
+    public async Task<ActionResult<PrivateTemplateStartResponse>> Start(string slug, CancellationToken ct)
+    {
+        if (!await CanUseAsync(ct)) return NotFound();
+        var userId = await CurrentUserIdAsync();
+        if (userId is null) return Unauthorized();
+
+        var template = await db.PrivateInvites.AsNoTracking().FirstOrDefaultAsync(i => i.Slug == slug && i.IsCustomerTemplate, ct);
+        if (template is null) return NotFound(new { message = "Template not found." });
+
+        var open = await db.PrivateInvites.CountAsync(i => i.OwnerUserId == userId && i.PaymentStatus != "paid", ct);
+        if (open >= MaxOpenCopiesPerUser)
+        {
+            return StatusCode(StatusCodes.Status429TooManyRequests, new { message = "Too many unpaid invitations. Finish or pay for one first." });
+        }
+
+        var now = DateTime.UtcNow;
+        var copy = new PrivateInvite
+        {
+            Id = Guid.NewGuid(),
+            Slug = $"c-{Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(6)).ToLowerInvariant()}",
+            Title = template.Title,
+            ConfigJson = template.ConfigJson,
+            CreatedAt = now,
+            UpdatedAt = now,
+            OwnerUserId = userId,
+            SourceTemplateSlug = template.Slug,
+            EditableFieldsJson = template.EditableFieldsJson,
+            IsCustomerTemplate = false,
+            PaymentStatus = "unpaid",
+        };
+        db.PrivateInvites.Add(copy);
+        await db.SaveChangesAsync(ct);
+        return Ok(new PrivateTemplateStartResponse { Slug = copy.Slug });
+    }
+
+    // GET /api/private-templates/mine/{slug}: the form (editable fields with their current values) for one copy.
+    [HttpGet("mine/{slug}")]
+    [Authorize]
+    public async Task<ActionResult<PrivateTemplateCopyDto>> GetCopy(string slug, CancellationToken ct)
+    {
+        if (!await CanUseAsync(ct)) return NotFound();
+        var row = await LoadOwnCopyAsync(slug, track: false, ct);
+        if (row is null) return NotFound();
+
+        JsonNode? root = null;
+        try { root = JsonNode.Parse(row.ConfigJson); } catch (JsonException) { }
+
+        var fields = new List<PrivateTemplateFieldDto>();
+        foreach (var path in ReadEditable(row))
+        {
+            var field = PrivateTemplateCatalog.Find(path);
+            if (field is null) continue;
+            fields.Add(new PrivateTemplateFieldDto
+            {
+                Path = field.Path,
+                Label = field.Label,
+                Type = field.Type,
+                Value = PrivateTemplateCatalog.Read(root, path) ?? string.Empty,
+            });
+        }
+
+        return Ok(new PrivateTemplateCopyDto
+        {
+            Slug = row.Slug,
+            Title = row.Title,
+            PaymentStatus = row.PaymentStatus,
+            SourceTemplateSlug = row.SourceTemplateSlug,
+            Fields = fields,
+        });
+    }
+
+    // PUT /api/private-templates/mine/{slug}: saves the values of the editable fields. Any path the template does
+    // not allow is rejected, so nothing outside the chosen fields can change. Allowed before and after payment.
+    [HttpPut("mine/{slug}")]
+    [Authorize]
+    public async Task<IActionResult> SaveCopy(string slug, [FromBody] PrivateTemplateSaveRequest request, CancellationToken ct)
+    {
+        if (!await CanUseAsync(ct)) return NotFound();
+        var row = await LoadOwnCopyAsync(slug, track: true, ct);
+        if (row is null) return NotFound();
+
+        var allowed = ReadEditable(row).ToHashSet();
+        JsonObject? root;
+        try { root = JsonNode.Parse(row.ConfigJson) as JsonObject; } catch (JsonException) { root = null; }
+        if (root is null) return Problem("Invitation content is damaged.", statusCode: 500);
+
+        var oldUploads = new List<string>();
+        foreach (var (path, raw) in request.Values)
+        {
+            var field = PrivateTemplateCatalog.Find(path);
+            if (field is null || !allowed.Contains(path))
+            {
+                return BadRequest(new { message = $"Field '{path}' cannot be edited." });
+            }
+
+            var value = (raw ?? string.Empty).Trim();
+            var error = PrivateTemplateCatalog.Validate(field, value);
+            if (error is not null)
+            {
+                return BadRequest(new { message = $"{field.Label}: {error}" });
+            }
+
+            var previous = PrivateTemplateCatalog.Read(root, path);
+            if (field.Type is "image" or "audio" && !string.IsNullOrEmpty(previous) && previous != value
+                && previous.Contains("/private-invites/", StringComparison.Ordinal)
+                && row.SourceTemplateSlug is not null)
+            {
+                oldUploads.Add(previous);
+            }
+            PrivateTemplateCatalog.Write(root, path, value);
+        }
+
+        // Relaxed escaping keeps Arabic readable and the stored text compact (the default would write every letter as \uXXXX).
+        var newConfig = root.ToJsonString(new JsonSerializerOptions
+        {
+            Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        });
+        if (newConfig.Length > 200_000)
+        {
+            return BadRequest(new { message = "Invitation content is too large." });
+        }
+        row.ConfigJson = newConfig;
+
+        // The card title follows the names, so the owner's list shows who it is for.
+        var n1 = PrivateTemplateCatalog.Read(root, "hero.name1");
+        var n2 = PrivateTemplateCatalog.Read(root, "hero.name2");
+        var names = string.Join(" & ", new[] { n1, n2 }.Where(n => !string.IsNullOrWhiteSpace(n)));
+        if (names.Length > 0)
+        {
+            row.Title = names.Length > 200 ? names[..200] : names;
+        }
+        row.UpdatedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync(ct);
+
+        // Only files that are not part of the template itself (uploaded for this copy) are removed when replaced.
+        foreach (var url in oldUploads)
+        {
+            var stillUsed = await db.PrivateInvites.AsNoTracking().AnyAsync(i => i.Id != row.Id && i.ConfigJson.Contains(url), ct);
+            if (!stillUsed) await storage.DeleteAsync(url, ct);
+        }
+        return NoContent();
+    }
+
+    // POST /api/private-templates/preview-link/{slug}: a short-lived link to the (watermarked) page of a copy that is not
+    // paid yet, or of a template. The page itself is rendered by the website's server, which cannot see the
+    // customer's sign-in, so the link carries a signed, expiring token instead.
+    [HttpPost("preview-link/{slug}")]
+    [Authorize]
+    public async Task<ActionResult<PrivateTemplatePreviewLinkDto>> PreviewLink(string slug, CancellationToken ct)
+    {
+        if (!await CanUseAsync(ct)) return NotFound();
+
+        var row = await db.PrivateInvites.AsNoTracking().FirstOrDefaultAsync(i => i.Slug == slug, ct);
+        if (row is null) return NotFound();
+        var isAdmin = User.IsInRole(Roles.Admin);
+        if (row.IsCustomerTemplate ? !isAdmin : await LoadOwnCopyAsync(slug, track: false, ct) is null)
+        {
+            return NotFound();
+        }
+
+        var token = PrivateInvitePreviewTokens.Create(dataProtection, slug);
+        return Ok(new PrivateTemplatePreviewLinkDto
+        {
+            Url = $"{FrontendBaseUrl}/invites/p/{slug}?pt={Uri.EscapeDataString(token)}",
+        });
+    }
+
+    // POST /api/private-templates/mine/{slug}/simulate-payment (admin only): marks a copy paid so the trial can show
+    // what the customer sees after paying (watermark gone, public link open). Real orders replace this later.
+    [HttpPost("mine/{slug}/simulate-payment")]
+    [Authorize(Roles = Roles.Admin)]
+    public async Task<IActionResult> SimulatePayment(string slug, CancellationToken ct)
+    {
+        var row = await db.PrivateInvites.FirstOrDefaultAsync(i => i.Slug == slug && !i.IsCustomerTemplate && i.SourceTemplateSlug != null, ct);
+        if (row is null) return NotFound();
+
+        row.PaymentStatus = "paid";
+        row.UpdatedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync(ct);
+        return NoContent();
+    }
+
+    // POST /api/private-templates/media: a customer's own photo or music for one of the image / audio fields.
+    // Images and audio only, small limits; the returned URL is the only value those fields accept.
+    [HttpPost("media")]
+    [Authorize]
+    [RequestSizeLimit(MaxAudioBytes + 1024 * 1024)]
+    public async Task<ActionResult<PrivateInviteMediaUploadResponse>> UploadMedia(IFormFile file, CancellationToken ct)
+    {
+        if (!await CanUseAsync(ct)) return NotFound();
+        if (file is null || file.Length == 0)
+        {
+            return BadRequest(new { message = "No file uploaded." });
+        }
+
+        var contentType = file.ContentType.ToLowerInvariant();
+        string? extension;
+        long limit;
+        if (ImageTypes.TryGetValue(contentType, out extension)) limit = MaxImageBytes;
+        else if (AudioTypes.TryGetValue(contentType, out extension)) limit = MaxAudioBytes;
+        else return BadRequest(new { message = "Unsupported file type. Use JPG/PNG/WebP images or MP3/M4A audio." });
+
+        if (file.Length > limit)
+        {
+            return BadRequest(new { message = $"File must be {limit / (1024 * 1024)}MB or smaller." });
+        }
+
+        var url = await storage.UploadAsync(file, MediaFolder, extension, $"{Request.Scheme}://{Request.Host}", ct);
+        return Ok(new PrivateInviteMediaUploadResponse { Url = url });
+    }
+}
+
+// Signed, expiring proof that the holder was allowed to preview one specific invitation page.
+public static class PrivateInvitePreviewTokens
+{
+    private const string Purpose = "private-invite-preview";
+    private static readonly TimeSpan Lifetime = TimeSpan.FromHours(2);
+
+    public static string Create(IDataProtectionProvider provider, string slug) =>
+        provider.CreateProtector(Purpose).ToTimeLimitedDataProtector().Protect(slug, Lifetime);
+
+    public static bool IsValid(IDataProtectionProvider provider, string slug, string? token)
+    {
+        if (string.IsNullOrWhiteSpace(token) || token.Length > 1000) return false;
+        try
+        {
+            return provider.CreateProtector(Purpose).ToTimeLimitedDataProtector().Unprotect(token) == slug;
+        }
+        catch (System.Security.Cryptography.CryptographicException)
+        {
+            return false;
+        }
+    }
+}

@@ -16,6 +16,13 @@ export interface PrivateInviteDto {
   ownerEmail?: string | null;
   // Temporarily switched off: the public page shows a "paused" notice until an admin switches it back on.
   isPaused?: boolean;
+  // Customer-designed invitations (see privateTemplates.service.ts). A template, or a copy that is not paid yet, is
+  // shown with a watermark and never live; every invitation that existed before is "paid".
+  watermark?: boolean;
+  paymentStatus?: "paid" | "unpaid" | "pending";
+  isCustomerTemplate?: boolean;
+  editableFields?: string[];
+  sourceTemplateSlug?: string | null;
 }
 
 // Admin — every saved invitation, newest edit first.
@@ -86,6 +93,7 @@ export interface OwnedPrivateInviteDto {
   attendingCount: number;
   declinedCount: number;
   isPaused?: boolean;
+  paymentStatus?: "paid" | "unpaid" | "pending";
   updatedAt: string;
 }
 

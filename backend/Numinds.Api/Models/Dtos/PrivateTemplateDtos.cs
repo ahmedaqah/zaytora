@@ -1,0 +1,64 @@
+namespace Numinds.Api.Models.Dtos;
+
+// GET /api/private-templates: what a customer (or the admin trial) can start from.
+public class PrivateTemplateCardDto
+{
+    public string Slug { get; set; } = string.Empty;
+    public string Title { get; set; } = string.Empty;
+    public string? CoverImage { get; set; }
+    public string? Name1 { get; set; }
+    public string? Name2 { get; set; }
+}
+
+public class PrivateTemplateFieldDto
+{
+    public string Path { get; set; } = string.Empty;
+    public string Label { get; set; } = string.Empty;
+    public string Type { get; set; } = string.Empty;
+    public string Value { get; set; } = string.Empty;
+}
+
+// GET /api/private-templates/mine/{slug}
+public class PrivateTemplateCopyDto
+{
+    public string Slug { get; set; } = string.Empty;
+    public string Title { get; set; } = string.Empty;
+    public string PaymentStatus { get; set; } = string.Empty;
+    public string? SourceTemplateSlug { get; set; }
+    public List<PrivateTemplateFieldDto> Fields { get; set; } = [];
+}
+
+// PUT /api/private-templates/mine/{slug}: path -> new value, only paths the template allows.
+public class PrivateTemplateSaveRequest
+{
+    public Dictionary<string, string> Values { get; set; } = [];
+}
+
+// PUT /api/private-templates/admin/templates/{slug}
+public class PrivateTemplateMarkRequest
+{
+    public bool IsTemplate { get; set; }
+    public List<string> EditableFields { get; set; } = [];
+}
+
+public class PrivateTemplateSettingsDto
+{
+    public bool PublicEnabled { get; set; }
+}
+
+public class PrivateTemplateStartResponse
+{
+    public string Slug { get; set; } = string.Empty;
+}
+
+public class PrivateTemplatePreviewLinkDto
+{
+    public string Url { get; set; } = string.Empty;
+}
+
+public class PrivateTemplateFieldCatalogDto
+{
+    public string Path { get; set; } = string.Empty;
+    public string Label { get; set; } = string.Empty;
+    public string Type { get; set; } = string.Empty;
+}

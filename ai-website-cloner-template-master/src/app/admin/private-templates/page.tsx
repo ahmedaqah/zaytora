@@ -1,0 +1,258 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { CheckIcon, LoaderIcon } from "@/components/icons";
+import { PrivateTemplateStudio } from "@/components/private-templates/PrivateTemplateStudio";
+import { useLanguage } from "@/context/LanguageContext";
+import { ApiError } from "@/lib/api/client";
+import { listPrivateInvites, type PrivateInviteDto } from "@/lib/services/privateInvites.service";
+import {
+  createPrivatePreviewLink,
+  getPrivateTemplatesSettings,
+  getTemplateFieldCatalog,
+  markPrivateTemplate,
+  setPrivateTemplatesPublic,
+  type TemplateFieldCatalogItem,
+} from "@/lib/services/privateTemplates.service";
+
+// Trial area for customer-designed private invitations. Nothing here is visible to customers: the page is admin-only,
+// and the API answers 404 to everyone else until the switch below is turned on.
+const COPY = {
+  ar: {
+    title: "قوالب دعوات خاصة (تجريبي)",
+    intro:
+      "حوّل دعوة بنيتها في المنشئ إلى قالب، واختر الحقول التي يعدّلها الزبون فقط. جرّب بنفسك كأنك زبون قبل إتاحتها.",
+    switchTitle: "إتاحة للزبائن",
+    switchOff: "مطفأة: الزبائن لا يرون شيئاً ولا يستطيعون استدعاء الخدمة.",
+    switchOn: "مفعّلة: الزبائن يستطيعون فتح /private-studio وتصميم دعواتهم.",
+    switchConfirm: "هل تريد فعلاً إتاحة الخدمة للزبائن الآن؟ تأكد أنك جرّبتها كاملة أولاً.",
+    templatesTitle: "القوالب",
+    templatesWarn: "الدعوة التي تتحول إلى قالب لا تُفتح علناً (تظهر بعلامة مائية لك فقط). الأفضل أن تبني نسخة مستقلة للقالب.",
+    noInvites: "لا توجد دعوات بُنيت بالمنشئ بعد.",
+    makeTemplate: "تحويل إلى قالب",
+    editFields: "تعديل الحقول",
+    removeTemplate: "إلغاء القالب",
+    previewMarked: "معاينة بعلامة مائية",
+    chooseFields: "الحقول التي يحق للزبون تعديلها",
+    saveTemplate: "حفظ القالب",
+    cancel: "إلغاء",
+    saved: "تم الحفظ",
+    trialTitle: "جرّب كأنك زبون",
+    errorGeneric: "حدث خطأ، حاول مرة أخرى.",
+  },
+  en: {
+    title: "Private invite templates (trial)",
+    intro:
+      "Turn an invitation built in the builder into a template and choose the only fields a customer can edit. Try it yourself as a customer before making it available.",
+    switchTitle: "Available to customers",
+    switchOff: "Off: customers see nothing and cannot call the service.",
+    switchOn: "On: customers can open /private-studio and design their invitations.",
+    switchConfirm: "Make the service available to customers now? Make sure you tried it end to end first.",
+    templatesTitle: "Templates",
+    templatesWarn:
+      "An invitation turned into a template is no longer open publicly (only you see it, watermarked). Best to build a separate copy for the template.",
+    noInvites: "No builder-made invitations yet.",
+    makeTemplate: "Make template",
+    editFields: "Edit fields",
+    removeTemplate: "Remove template",
+    previewMarked: "Watermarked preview",
+    chooseFields: "Fields the customer may edit",
+    saveTemplate: "Save template",
+    cancel: "Cancel",
+    saved: "Saved",
+    trialTitle: "Try it as a customer",
+    errorGeneric: "Something went wrong, please try again.",
+  },
+};
+
+export default function AdminPrivateTemplatesPage() {
+  const { language } = useLanguage();
+  const t = COPY[language];
+  const [publicEnabled, setPublicEnabled] = useState<boolean | null>(null);
+  const [invites, setInvites] = useState<PrivateInviteDto[] | null>(null);
+  const [catalog, setCatalog] = useState<TemplateFieldCatalogItem[]>([]);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [error, setError] = useState<string | null>(null);
+  const [savedSlug, setSavedSlug] = useState<string | null>(null);
+
+  const reload = useCallback(async () => {
+    try {
+      setInvites(await listPrivateInvites());
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : t.errorGeneric);
+      setInvites([]);
+    }
+  }, [t.errorGeneric]);
+
+  useEffect(() => {
+    void getPrivateTemplatesSettings().then((s) => setPublicEnabled(s.publicEnabled)).catch(() => setPublicEnabled(false));
+    void getTemplateFieldCatalog().then(setCatalog).catch(() => {});
+    void reload();
+  }, [reload]);
+
+  async function toggleSwitch() {
+    if (publicEnabled === null) return;
+    if (!publicEnabled && !window.confirm(t.switchConfirm)) return;
+    try {
+      const next = await setPrivateTemplatesPublic(!publicEnabled);
+      setPublicEnabled(next.publicEnabled);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : t.errorGeneric);
+    }
+  }
+
+  function startEditing(invite: PrivateInviteDto) {
+    setEditing(invite.slug);
+    setSelected(new Set(invite.editableFields ?? []));
+  }
+
+  async function saveTemplate(slug: string, isTemplate: boolean) {
+    setError(null);
+    try {
+      await markPrivateTemplate(slug, isTemplate, isTemplate ? [...selected] : []);
+      setEditing(null);
+      setSavedSlug(slug);
+      await reload();
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : t.errorGeneric);
+    }
+  }
+
+  async function previewMarked(slug: string) {
+    try {
+      const { url } = await createPrivatePreviewLink(slug);
+      window.open(url, "_blank", "noopener");
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : t.errorGeneric);
+    }
+  }
+
+  // Copies customers (or the admin trial) started are not templates and are not listed here.
+  const builderInvites = (invites ?? []).filter((i) => !i.sourceTemplateSlug);
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-8">
+      <div>
+        <h1 className="text-xl font-semibold text-foreground">{t.title}</h1>
+        <p className="mt-1 text-sm text-muted-foreground">{t.intro}</p>
+      </div>
+      {error && <p className="rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
+
+      <section className="flex items-center justify-between gap-4 rounded-2xl border border-border bg-card p-4">
+        <div>
+          <h2 className="text-sm font-semibold text-foreground">{t.switchTitle}</h2>
+          <p className="mt-0.5 text-xs text-muted-foreground">{publicEnabled ? t.switchOn : t.switchOff}</p>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={publicEnabled === true}
+          disabled={publicEnabled === null}
+          onClick={() => void toggleSwitch()}
+          className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${publicEnabled ? "bg-[#C8A24A]" : "bg-border"}`}
+        >
+          <span
+            className={`absolute top-0.5 size-6 rounded-full bg-white shadow transition-all ${publicEnabled ? "start-[1.4rem]" : "start-0.5"}`}
+          />
+        </button>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-sm font-semibold text-foreground">{t.templatesTitle}</h2>
+        <p className="text-xs text-muted-foreground">{t.templatesWarn}</p>
+        {invites === null && <LoaderIcon className="size-5 animate-spin text-muted-foreground" />}
+        {invites !== null && builderInvites.length === 0 && <p className="text-sm text-muted-foreground">{t.noInvites}</p>}
+
+        {builderInvites.map((invite) => (
+          <div key={invite.slug} className="space-y-3 rounded-2xl border border-border bg-card p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-medium text-foreground">{invite.title}</p>
+                <p dir="ltr" className="text-xs text-muted-foreground">
+                  {invite.slug}
+                  {invite.isCustomerTemplate ? ` · ${(invite.editableFields ?? []).length} fields` : ""}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {savedSlug === invite.slug && <CheckIcon className="size-4 text-green-600" aria-label={t.saved} />}
+                {invite.isCustomerTemplate && (
+                  <button
+                    type="button"
+                    onClick={() => void previewMarked(invite.slug)}
+                    className="rounded-xl border border-border px-3 py-1.5 text-xs font-medium hover:border-[#C8A24A]"
+                  >
+                    {t.previewMarked}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => startEditing(invite)}
+                  className="rounded-xl border border-border px-3 py-1.5 text-xs font-medium hover:border-[#C8A24A]"
+                >
+                  {invite.isCustomerTemplate ? t.editFields : t.makeTemplate}
+                </button>
+                {invite.isCustomerTemplate && (
+                  <button
+                    type="button"
+                    onClick={() => void saveTemplate(invite.slug, false)}
+                    className="rounded-xl border border-border px-3 py-1.5 text-xs font-medium text-red-600 hover:border-red-400"
+                  >
+                    {t.removeTemplate}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {editing === invite.slug && (
+              <div className="space-y-3 border-t border-border pt-3">
+                <p className="text-xs font-medium text-muted-foreground">{t.chooseFields}</p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {catalog.map((field) => (
+                    <label key={field.path} className="flex items-center gap-2 text-sm text-foreground">
+                      <input
+                        type="checkbox"
+                        checked={selected.has(field.path)}
+                        onChange={(e) =>
+                          setSelected((prev) => {
+                            const next = new Set(prev);
+                            if (e.target.checked) next.add(field.path);
+                            else next.delete(field.path);
+                            return next;
+                          })
+                        }
+                      />
+                      {field.label}
+                    </label>
+                  ))}
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    disabled={selected.size === 0}
+                    onClick={() => void saveTemplate(invite.slug, true)}
+                    className="rounded-xl bg-[#C8A24A] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                  >
+                    {t.saveTemplate}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditing(null)}
+                    className="rounded-xl border border-border px-4 py-2 text-sm font-medium"
+                  >
+                    {t.cancel}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        ))}
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-sm font-semibold text-foreground">{t.trialTitle}</h2>
+        <PrivateTemplateStudio />
+      </section>
+    </div>
+  );
+}

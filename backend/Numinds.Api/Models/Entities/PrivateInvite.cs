@@ -25,6 +25,21 @@ public class PrivateInvite
     public string? TransferToken { get; set; }
     public DateTime? TransferTokenExpiresAt { get; set; }
 
+    // ---- Customer-designed invitations (admin-only trial, see PrivateTemplatesController) ----
+    // An admin-built invitation can be marked as a template customers start from. EditableFieldsJson is the JSON
+    // array of config paths (from PrivateTemplateCatalog) a customer may change in their own copy; everything else
+    // (design, fonts, colours, layout) stays locked.
+    public bool IsCustomerTemplate { get; set; }
+    public string? EditableFieldsJson { get; set; }
+
+    // Set on a customer's copy: the template it was started from.
+    public string? SourceTemplateSlug { get; set; }
+
+    // "paid" for every invitation that exists today (admin-built ones are never gated). A customer's copy starts
+    // "unpaid" (watermarked, link only opens for its owner), becomes "pending" once an order is placed and "paid"
+    // when the order is confirmed.
+    public string PaymentStatus { get; set; } = "paid";
+
     // Guest answers sent from the invitation page itself (config.rsvp.mode == "site").
     public List<PrivateInviteRsvp> Rsvps { get; set; } = [];
 }

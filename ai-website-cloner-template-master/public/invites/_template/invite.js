@@ -1187,8 +1187,33 @@
     var root = document.getElementById('inv-root');
     root.innerHTML = '<p id="inv-error">' + esc(msg) + '</p>';
   }
+  // Preview watermark for an invitation that is not paid yet (the page sends watermark:true). A tiled, low-opacity diagonal
+  // stamp over the whole screen, like the studio's preview. It is re-added if it is removed or restyled from the
+  // browser tools, and saving pictures from the page (right-click / long-press / drag) is switched off. None of that stops
+  // a determined person; the point is that anything copied from the page carries the stamp. It disappears
+  // once the invitation is paid (the page is then served without the flag).
+  function addWatermark() {
+    var tile = "<svg xmlns='http://www.w3.org/2000/svg' width='260' height='190'><g transform='rotate(-35 130 95)' font-family='Arial,sans-serif' font-weight='700' font-size='15' text-anchor='middle' fill='rgba(0,0,0,0.32)' stroke='rgba(255,255,255,0.45)' stroke-width='3' paint-order='stroke'><text x='130' y='82'>\u063a\u064a\u0631 \u0645\u062f\u0641\u0648\u0639\u0629</text><text x='130' y='126'>zaytorainvites.com</text></g></svg>";
+    var css = 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483000;pointer-events:none;user-select:none;-webkit-user-select:none;opacity:1;visibility:visible;display:block;background-image:url("data:image/svg+xml,' + encodeURIComponent(tile) + '");background-repeat:repeat';
+    var el = null;
+    function ensure() {
+      if (!el || !el.isConnected) { el = document.createElement('div'); el.id = 'inv-wm'; el.setAttribute('aria-hidden', 'true'); document.body.appendChild(el); }
+      if (el.getAttribute('style') !== css) el.setAttribute('style', css);
+    }
+    ensure();
+    new MutationObserver(ensure).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class', 'hidden'] });
+    setInterval(ensure, 1500);
+    ['contextmenu', 'dragstart'].forEach(function (type) {
+      document.addEventListener(type, function (e) { e.preventDefault(); }, true);
+    });
+    var st = document.createElement('style');
+    st.textContent = 'img,video{-webkit-user-drag:none;-webkit-touch-callout:none}';
+    document.head.appendChild(st);
+  }
+
   function boot() {
     var root = document.createElement('div'); root.id = 'inv-root'; document.body.appendChild(root);
+    if (window.__ZAYTORA_INVITE__ && window.__ZAYTORA_INVITE__.watermark === true) addWatermark();
     if (PREVIEW) {
       document.documentElement.classList.add('pv');
       window.addEventListener('message', function (e) {

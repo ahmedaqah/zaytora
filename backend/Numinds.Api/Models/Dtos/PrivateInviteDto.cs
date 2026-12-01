@@ -11,6 +11,13 @@ public class PrivateInviteDto
     public DateTime UpdatedAt { get; set; }
     public bool IsPaused { get; set; }
 
+    // True for a template or an unpaid customer copy: the page draws the preview watermark and takes no answers.
+    public bool Watermark { get; set; }
+    public string PaymentStatus { get; set; } = "paid";
+    public bool IsCustomerTemplate { get; set; }
+    public List<string> EditableFields { get; set; } = [];
+    public string? SourceTemplateSlug { get; set; }
+
     // Filled for admins only (GET /api/private-invites): e-mail of the customer account it was handed to, if any.
     public string? OwnerEmail { get; set; }
 }
@@ -92,5 +99,6 @@ public class OwnedPrivateInviteDto
     public int AttendingCount { get; set; }
     public int DeclinedCount { get; set; }
     public bool IsPaused { get; set; }
+    public string PaymentStatus { get; set; } = "paid";
     public DateTime UpdatedAt { get; set; }
 }

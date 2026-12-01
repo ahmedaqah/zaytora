@@ -1197,6 +1197,23 @@ namespace Numinds.Api.Migrations
                     b.ToTable("RsvpResponses");
                 });
 
+            modelBuilder.Entity("Numinds.Api.Models.Entities.SiteFlag", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Key");
+
+                    b.ToTable("SiteFlags");
+                });
+
             modelBuilder.Entity("Numinds.Api.Models.Entities.SupportMessage", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1925,16 +1942,29 @@ namespace Numinds.Api.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("EditableFieldsJson")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("IsCustomerTemplate")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("IsPaused")
                         .HasColumnType("boolean");
 
                     b.Property<Guid?>("OwnerUserId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("PaymentStatus")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.Property<string>("Slug")
                         .IsRequired()
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
+
+                    b.Property<string>("SourceTemplateSlug")
+                        .HasColumnType("text");
 
                     b.Property<string>("Title")
                         .IsRequired()

@@ -40,6 +40,12 @@ export const ADMIN_NAV = [
     label: { ar: "دعوات خاصة", en: "Private Invites" },
   },
   {
+    key: "private-templates",
+    href: "/admin/private-templates",
+    icon: LockIcon,
+    label: { ar: "قوالب الزبائن (تجريبي)", en: "Customer Templates (trial)" },
+  },
+  {
     key: "invite-builder",
     href: "/admin/invite-builder",
     icon: PenLineIcon,

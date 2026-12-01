@@ -32,6 +32,7 @@ public class NumindsDbContext(DbContextOptions<NumindsDbContext> options)
     public DbSet<ThankYouSuggestion> ThankYouSuggestions => Set<ThankYouSuggestion>();
     public DbSet<PrivateInvite> PrivateInvites => Set<PrivateInvite>();
     public DbSet<PrivateInviteRsvp> PrivateInviteRsvps => Set<PrivateInviteRsvp>();
+    public DbSet<SiteFlag> SiteFlags => Set<SiteFlag>();
     public DbSet<MusicSuggestion> MusicSuggestions => Set<MusicSuggestion>();
     public DbSet<SupportMessage> SupportMessages => Set<SupportMessage>();
 
@@ -380,6 +381,12 @@ public class NumindsDbContext(DbContextOptions<NumindsDbContext> options)
                 .WithMany()
                 .HasForeignKey(i => i.OwnerUserId)
                 .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        builder.Entity<SiteFlag>(entity =>
+        {
+            entity.HasKey(f => f.Key);
+            entity.Property(f => f.Key).HasMaxLength(64);
         });
 
         builder.Entity<PrivateInviteRsvp>(entity =>

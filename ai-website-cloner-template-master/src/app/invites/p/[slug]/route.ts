@@ -67,14 +67,15 @@ function dateLabel(config: Config): string {
   return m ? `${m[3]} · ${m[2]} · ${m[1]}` : "";
 }
 
-function page(status: number, body: string): Response {
+function page(status: number, body: string, cacheable = true): Response {
   return new Response(body, {
     status,
     headers: {
       "Content-Type": "text/html; charset=utf-8",
       // No X-Robots-Tag header on purpose: the <meta name="robots"> in the page already keeps it out of search,
       // and /invites/kamal (whose WhatsApp preview works) is served without that header.
-      "Cache-Control": status === 200 ? "public, max-age=0, s-maxage=30" : "no-store",
+      // A watermarked preview (unpaid copy / template) is never cached anywhere.
+      "Cache-Control": status === 200 && cacheable ? "public, max-age=0, s-maxage=30" : "no-store",
     },
   });
 }
@@ -141,18 +142,24 @@ export async function GET(request: Request, context: { params: Promise<{ slug: s
   // Always read the invitation fresh: after an edit, a link preview must show the new cover and text, and a
   // stale cached copy (data cache or CDN) would hand WhatsApp the old tags. The API is awake right after a save
   // (the builder also opens this page then); if it was asleep, two attempts cover a visitor's wait.
+  // ?pt= is the signed preview token of an unpaid copy / template (see PrivateTemplatesController.PreviewLink): the API
+  // only returns such an invitation when the token is valid for this slug, and answers 404 otherwise.
+  const pt = new URL(request.url).searchParams.get("pt");
+  const apiUrl = `${API_BASE_URL}/private-invites/${slug}${pt ? `?pt=${encodeURIComponent(pt)}` : ""}`;
   let loaded: Config | null = null;
+  let watermark = false;
   for (const timeoutMs of [10_000, 15_000]) {
     try {
-      const res = await fetch(`${API_BASE_URL}/private-invites/${slug}`, {
+      const res = await fetch(apiUrl, {
         headers: { Accept: "application/json" },
         cache: "no-store",
         signal: AbortSignal.timeout(timeoutMs),
       });
       if (res.status === 404) return notFound();
       if (!res.ok) continue;
-      const data = (await res.json()) as { config?: unknown; isPaused?: boolean };
+      const data = (await res.json()) as { config?: unknown; isPaused?: boolean; watermark?: boolean };
       if (data.isPaused === true) return pausedPage();
+      watermark = data.watermark === true;
       loaded = obj(data.config);
       break;
     } catch {
@@ -163,7 +170,7 @@ export async function GET(request: Request, context: { params: Promise<{ slug: s
     return page(503, "<!doctype html><meta charset=utf-8><p>تعذّر تحميل الدعوة، حاول مجدداً بعد قليل.</p>");
   }
   const config: Config = loaded;
-  if (str(config.kind) === CUSTOM_INVITE_KIND) return serveCustomInvite(slug, config, request);
+  if (str(config.kind) === CUSTOM_INVITE_KIND) return watermark ? notFound() : serveCustomInvite(slug, config, request);
 
   relayFonts(config);
   const hero = obj(config.hero);
@@ -177,10 +184,13 @@ export async function GET(request: Request, context: { params: Promise<{ slug: s
   // whatever they cached for it, so a stripped URL would pull a stale or failed preview back in.
   const search = new URL(request.url).search;
   const url = `${SITE_ORIGIN}/invites/p/${slug}${search}`;
-  const image = absoluteUrl(str(config.ogImage)) || absoluteUrl(str(media.bgPoster)) || absoluteUrl(str(media.coverPoster));
+  // A watermarked preview carries no link-preview image or text: it must not be something that can be shared around.
+  const image = watermark
+    ? ""
+    : absoluteUrl(str(config.ogImage)) || absoluteUrl(str(media.bgPoster)) || absoluteUrl(str(media.coverPoster));
 
   // </script> and U+2028/9 inside inlined JSON would break the page.
-  const json = JSON.stringify({ config })
+  const json = JSON.stringify({ config, watermark })
     .replace(/</g, "\\u003c")
     .replace(/\u2028/g, "\\u2028")
     .replace(/\u2029/g, "\\u2029");
@@ -191,13 +201,15 @@ export async function GET(request: Request, context: { params: Promise<{ slug: s
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>${esc(title)}</title>
-<meta name="robots" content="noindex,nofollow">
-<meta name="description" content="${esc(description)}">
+<meta name="robots" content="${watermark ? "noindex,nofollow,noarchive" : "noindex,nofollow"}">
+${watermark ? "" : `<meta name="description" content="${esc(description)}">
 <meta property="og:type" content="website">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(description)}">
-${image ? `<meta property="og:image" content="${esc(image)}">\n<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n<meta name="twitter:image" content="${esc(image)}">\n` : ""}<meta property="og:url" content="${esc(url)}">
+`}
+${image ? `<meta property="og:image" content="${esc(image)}">\n<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n<meta name="twitter:image" content="${esc(image)}">\n` : ""}${watermark ? "" : `<meta property="og:url" content="${esc(url)}">
 <meta name="twitter:card" content="summary_large_image">
+`}
 <style>html{color-scheme:light}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Aref+Ruqaa:wght@400;700&family=Cinzel:wght@400;600&family=Katibeh&family=Lateef:wght@400;700&family=Reem+Kufi:wght@400;700&family=Mirza:wght@400;700&family=Scheherazade+New:wght@400;700&display=swap" rel="stylesheet">
@@ -210,5 +222,5 @@ ${image ? `<meta property="og:image" content="${esc(image)}">\n<meta property="o
 </body>
 </html>
 `;
-  return page(200, html);
+  return page(200, html, !watermark);
 }

@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Numinds.Api.Data;
@@ -24,6 +25,7 @@ public partial class PrivateInvitesController(
     IFileStorageService storage,
     Microsoft.AspNetCore.Identity.UserManager<ApplicationUser> userManager,
     IConfiguration configuration,
+    IDataProtectionProvider dataProtection,
     IAdminNotifier notifier) : ControllerBase
 {
     private const long MaxMediaBytes = 30 * 1024 * 1024;
@@ -74,10 +76,17 @@ public partial class PrivateInvitesController(
     }
 
     [HttpGet("{slug}")]
-    public async Task<ActionResult<PrivateInviteDto>> GetBySlug(string slug, CancellationToken cancellationToken)
+    public async Task<ActionResult<PrivateInviteDto>> GetBySlug(string slug, [FromQuery] string? pt, CancellationToken cancellationToken)
     {
         var row = await db.PrivateInvites.AsNoTracking().FirstOrDefaultAsync(i => i.Slug == slug, cancellationToken);
         if (row is null)
+        {
+            return NotFound(new { message = "Invitation not found." });
+        }
+        // A customer's unpaid copy, and any template customers start from, only opens for an admin or with a
+        // signed preview link from its owner (see PrivateTemplatesController.PreviewLink). Everyone else gets the
+        // same "not found" as for a slug that does not exist.
+        if (IsGated(row) && !User.IsInRole(Roles.Admin) && !PrivateInvitePreviewTokens.IsValid(dataProtection, slug, pt))
         {
             return NotFound(new { message = "Invitation not found." });
         }
@@ -144,6 +153,12 @@ public partial class PrivateInvitesController(
 
         foreach (var url in urls)
         {
+            // A customer's copy shares the template's files (and the template's files are shared by every copy), so a
+            // file another invitation still uses is never deleted.
+            if (await db.PrivateInvites.AsNoTracking().AnyAsync(i => i.ConfigJson.Contains(url), cancellationToken))
+            {
+                continue;
+            }
             await storage.DeleteAsync(url, cancellationToken);
         }
         return NoContent();
@@ -282,6 +297,9 @@ public partial class PrivateInvitesController(
         }
     }
 
+    // Shown only with a watermark and never live: templates, and copies that are not paid yet.
+    private static bool IsGated(PrivateInvite row) => row.IsCustomerTemplate || row.PaymentStatus != "paid";
+
     private static PrivateInviteDto ToDto(PrivateInvite row)
     {
         using var doc = JsonDocument.Parse(row.ConfigJson);
@@ -293,6 +311,13 @@ public partial class PrivateInvitesController(
             CreatedAt = row.CreatedAt,
             UpdatedAt = row.UpdatedAt,
             IsPaused = row.IsPaused,
+            Watermark = IsGated(row),
+            PaymentStatus = row.PaymentStatus,
+            IsCustomerTemplate = row.IsCustomerTemplate,
+            EditableFields = string.IsNullOrWhiteSpace(row.EditableFieldsJson)
+                ? new List<string>()
+                : JsonSerializer.Deserialize<List<string>>(row.EditableFieldsJson) ?? new List<string>(),
+            SourceTemplateSlug = row.SourceTemplateSlug,
         };
     }
 
@@ -464,6 +489,7 @@ public partial class PrivateInvitesController(
                 AttendingCount = AttendingHeads(r.Rsvps),
                 DeclinedCount = r.Rsvps.Count(x => x.Attending == false),
                 IsPaused = r.IsPaused,
+                PaymentStatus = r.PaymentStatus,
                 UpdatedAt = r.UpdatedAt,
             });
         }
@@ -537,7 +563,7 @@ public partial class PrivateInvitesController(
         CancellationToken cancellationToken)
     {
         var row = await db.PrivateInvites.AsNoTracking().FirstOrDefaultAsync(i => i.Slug == slug, cancellationToken);
-        if (row is null || row.IsPaused || !ReadRsvpSettings(row.ConfigJson).Site)
+        if (row is null || row.IsPaused || IsGated(row) || !ReadRsvpSettings(row.ConfigJson).Site)
         {
             return NotFound();
         }
@@ -592,7 +618,7 @@ public partial class PrivateInvitesController(
     public async Task<ActionResult<List<PrivateInviteWishDto>>> GetWishes(string slug, CancellationToken cancellationToken)
     {
         var row = await db.PrivateInvites.AsNoTracking().FirstOrDefaultAsync(i => i.Slug == slug, cancellationToken);
-        if (row is null || row.IsPaused || !ReadRsvpSettings(row.ConfigJson).ShowWishes)
+        if (row is null || row.IsPaused || IsGated(row) || !ReadRsvpSettings(row.ConfigJson).ShowWishes)
         {
             return Ok(new List<PrivateInviteWishDto>());
         }
