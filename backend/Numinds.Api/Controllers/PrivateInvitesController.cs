@@ -297,6 +297,20 @@ public partial class PrivateInvitesController(
         }
     }
 
+    // A damaged value must never turn a public page into a 500.
+    private static List<string> ReadEditableFields(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return new List<string>();
+        try
+        {
+            return JsonSerializer.Deserialize<List<string>>(json) ?? new List<string>();
+        }
+        catch (JsonException)
+        {
+            return new List<string>();
+        }
+    }
+
     // Shown only with a watermark and never live: templates, and copies that are not paid yet.
     private static bool IsGated(PrivateInvite row) => row.IsCustomerTemplate || row.PaymentStatus != "paid";
 
@@ -314,9 +328,7 @@ public partial class PrivateInvitesController(
             Watermark = IsGated(row),
             PaymentStatus = row.PaymentStatus,
             IsCustomerTemplate = row.IsCustomerTemplate,
-            EditableFields = string.IsNullOrWhiteSpace(row.EditableFieldsJson)
-                ? new List<string>()
-                : JsonSerializer.Deserialize<List<string>>(row.EditableFieldsJson) ?? new List<string>(),
+            EditableFields = ReadEditableFields(row.EditableFieldsJson),
             SourceTemplateSlug = row.SourceTemplateSlug,
         };
     }

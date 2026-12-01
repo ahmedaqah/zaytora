@@ -49,6 +49,42 @@ public class PrivateTemplatesController(
         ["audio/aac"] = ".aac",
     };
 
+    // True when the URL is on our own file storage (R2 public host, or this API's host for the local-disk fallback),
+    // so a customer cannot point an image / audio field at someone else's server.
+    private bool IsOwnStorageUrl(string url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)) return false;
+        var hosts = new List<string> { Request.Host.Host };
+        if (Uri.TryCreate(configuration["Storage:R2:PublicBaseUrl"], UriKind.Absolute, out var r2)) hosts.Add(r2.Host);
+        return hosts.Any(h => string.Equals(h, uri.Host, StringComparison.OrdinalIgnoreCase));
+    }
+
+    // The first bytes of the file must really be the kind it claims (the Content-Type header alone is client-supplied).
+    private static async Task<bool> LooksLikeExpectedFileAsync(IFormFile file, string extension, CancellationToken ct)
+    {
+        var head = new byte[12];
+        await using var stream = file.OpenReadStream();
+        var read = 0;
+        while (read < head.Length)
+        {
+            var n = await stream.ReadAsync(head.AsMemory(read, head.Length - read), ct);
+            if (n == 0) break;
+            read += n;
+        }
+        if (read < 4) return false;
+        return extension switch
+        {
+            ".png" => head[0] == 0x89 && head[1] == 0x50 && head[2] == 0x4E && head[3] == 0x47,
+            ".jpg" => head[0] == 0xFF && head[1] == 0xD8 && head[2] == 0xFF,
+            ".webp" => read >= 12 && head[0] == 'R' && head[1] == 'I' && head[2] == 'F' && head[3] == 'F'
+                && head[8] == 'W' && head[9] == 'E' && head[10] == 'B' && head[11] == 'P',
+            ".mp3" => (head[0] == 'I' && head[1] == 'D' && head[2] == '3') || (head[0] == 0xFF && (head[1] & 0xE0) == 0xE0),
+            ".m4a" => read >= 12 && head[4] == 'f' && head[5] == 't' && head[6] == 'y' && head[7] == 'p',
+            ".aac" => head[0] == 0xFF && (head[1] & 0xF0) == 0xF0 || (head[0] == 'I' && head[1] == 'D' && head[2] == '3'),
+            _ => false,
+        };
+    }
+
     private string FrontendBaseUrl => configuration["Frontend:BaseUrl"] ?? "http://localhost:3000";
 
     private async Task<bool> PublicEnabledAsync(CancellationToken ct) =>
@@ -285,6 +321,10 @@ public class PrivateTemplatesController(
 
             var value = (raw ?? string.Empty).Trim();
             var error = PrivateTemplateCatalog.Validate(field, value);
+            if (error is null && field.Type is "image" or "audio" && value.Length > 0 && !IsOwnStorageUrl(value))
+            {
+                error = "Upload the file first.";
+            }
             if (error is not null)
             {
                 return BadRequest(new { message = $"{field.Label}: {error}" });
@@ -393,6 +433,11 @@ public class PrivateTemplatesController(
         if (file.Length > limit)
         {
             return BadRequest(new { message = $"File must be {limit / (1024 * 1024)}MB or smaller." });
+        }
+
+        if (!await LooksLikeExpectedFileAsync(file, extension, ct))
+        {
+            return BadRequest(new { message = "The file content does not match its type." });
         }
 
         var url = await storage.UploadAsync(file, MediaFolder, extension, $"{Request.Scheme}://{Request.Host}", ct);

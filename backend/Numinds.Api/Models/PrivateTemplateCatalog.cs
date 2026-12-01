@@ -41,6 +41,15 @@ public static partial class PrivateTemplateCatalog
     [GeneratedRegex(@"^[0-9+ ]{5,20}$")]
     private static partial Regex PhonePattern();
 
+    private static readonly string[] ImageExtensions = [".png", ".jpg", ".jpeg", ".webp"];
+    private static readonly string[] AudioExtensions = [".mp3", ".m4a", ".aac"];
+
+    private static bool HasExtension(string url, string[] extensions)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)) return false;
+        return extensions.Any(e => uri.AbsolutePath.EndsWith(e, StringComparison.OrdinalIgnoreCase));
+    }
+
     // Returns an error message, or null when the value is acceptable for the field. Empty clears the field.
     public static string? Validate(PrivateTemplateField field, string value)
     {
@@ -59,10 +68,12 @@ public static partial class PrivateTemplateCatalog
                 return value.Length <= 500 && value.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ? null : "Link must start with https://";
             case "image":
             case "audio":
-                // Only files uploaded through the customer upload endpoint (our own storage folder).
+                // Only files uploaded through the customer upload endpoint (our own storage folder), of the right
+                // kind. The controller additionally checks that the host is our own storage.
                 return value.Length <= 500
                     && value.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
                     && value.Contains("/private-invites/", StringComparison.Ordinal)
+                    && HasExtension(value, field.Type == "image" ? ImageExtensions : AudioExtensions)
                     ? null : "Upload the file first.";
             default:
                 return "Unsupported field.";
