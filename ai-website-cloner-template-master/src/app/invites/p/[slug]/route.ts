@@ -144,7 +144,11 @@ export async function GET(request: Request, context: { params: Promise<{ slug: s
   // (the builder also opens this page then); if it was asleep, two attempts cover a visitor's wait.
   // ?pt= is the signed preview token of an unpaid copy / template (see PrivateTemplatesController.PreviewLink): the API
   // only returns such an invitation when the token is valid for this slug, and answers 404 otherwise.
-  const pt = new URL(request.url).searchParams.get("pt");
+  const query = new URL(request.url).searchParams;
+  const pt = query.get("pt");
+  // ?nocover=1 skips the opening cover, but only on a watermarked preview (the editor's "preview with cover" switch):
+  // a real invitation always opens with its cover.
+  const noCover = query.get("nocover") === "1";
   const apiUrl = `${API_BASE_URL}/private-invites/${slug}${pt ? `?pt=${encodeURIComponent(pt)}` : ""}`;
   let loaded: Config | null = null;
   let watermark = false;
@@ -190,7 +194,7 @@ export async function GET(request: Request, context: { params: Promise<{ slug: s
     : absoluteUrl(str(config.ogImage)) || absoluteUrl(str(media.bgPoster)) || absoluteUrl(str(media.coverPoster));
 
   // </script> and U+2028/9 inside inlined JSON would break the page.
-  const json = JSON.stringify({ config, watermark })
+  const json = JSON.stringify({ config, watermark, skipCover: watermark && noCover })
     .replace(/</g, "\\u003c")
     .replace(/\u2028/g, "\\u2028")
     .replace(/\u2029/g, "\\u2029");

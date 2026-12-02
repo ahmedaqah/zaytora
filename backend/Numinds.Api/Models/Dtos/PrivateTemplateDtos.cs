@@ -15,6 +15,8 @@ public class PrivateTemplateFieldDto
     public string Path { get; set; } = string.Empty;
     public string Label { get; set; } = string.Empty;
     public string Type { get; set; } = string.Empty;
+    public string Group { get; set; } = string.Empty;
+    public string GroupLabel { get; set; } = string.Empty;
     public string Value { get; set; } = string.Empty;
 }
 
@@ -63,4 +65,6 @@ public class PrivateTemplateFieldCatalogDto
     public string Path { get; set; } = string.Empty;
     public string Label { get; set; } = string.Empty;
     public string Type { get; set; } = string.Empty;
+    public string Group { get; set; } = string.Empty;
+    public string GroupLabel { get; set; } = string.Empty;
 }

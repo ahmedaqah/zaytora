@@ -44,6 +44,9 @@ const COPY = {
     saved: "تم الحفظ",
     previewTitle: "المعاينة",
     previewNote: "المعاينة عليها علامة مائية وتزول بعد الدفع.",
+    coverSwitch: "المعاينة بالغلاف",
+    coverOn: "تشغيل",
+    coverOff: "إيقاف",
     previewLoading: "جاري تجهيز المعاينة…",
     openPreview: "فتح المعاينة بشاشة كاملة",
     upload: "رفع ملف",
@@ -80,6 +83,9 @@ const COPY = {
     saved: "Saved",
     previewTitle: "Preview",
     previewNote: "The preview is watermarked; the watermark disappears after payment.",
+    coverSwitch: "Preview with cover",
+    coverOn: "On",
+    coverOff: "Off",
     previewLoading: "Preparing the preview…",
     openPreview: "Open the preview full screen",
     upload: "Upload file",
@@ -319,6 +325,9 @@ function CopyEditor({ slug, onBack, t, isAdmin }: { slug: string; onBack: () => 
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [copied, setCopied] = useState(false);
+  // Preview with the opening cover or straight on the content. Off by default: while editing, the cover would
+  // cover the page again after every save; switching it on shows the invitation the way a guest first sees it.
+  const [withCover, setWithCover] = useState(false);
 
   const refreshPreview = useCallback(async () => {
     try {
@@ -394,6 +403,7 @@ function CopyEditor({ slug, onBack, t, isAdmin }: { slug: string; onBack: () => 
   }
 
   const paid = copy.paymentStatus === "paid";
+  const coverAwareUrl = previewUrl ? `${previewUrl}${withCover ? "" : "&nocover=1"}` : null;
   const finalUrl = typeof window === "undefined" ? "" : `${window.location.origin}/invites/p/${copy.slug}`;
 
   return (
@@ -412,16 +422,21 @@ function CopyEditor({ slug, onBack, t, isAdmin }: { slug: string; onBack: () => 
         <div className="space-y-6">
           <div className="space-y-4 rounded-2xl border border-border bg-card p-4">
             <h3 className="text-sm font-semibold text-foreground">{t.fieldsTitle}</h3>
-            {copy.fields.map((field) => (
-              <label key={field.path} className="block space-y-1.5">
-                <span className="text-xs font-medium text-muted-foreground">{field.label}</span>
-                <FieldInput
-                  field={field}
-                  value={values[field.path] ?? ""}
-                  onChange={(v) => setValues((prev) => ({ ...prev, [field.path]: v }))}
-                  t={t}
-                />
-              </label>
+            {copy.fields.map((field, index) => (
+              <div key={field.path} className="space-y-1.5">
+                {(index === 0 || copy.fields[index - 1].group !== field.group) && (
+                  <p className="pt-2 text-xs font-semibold text-foreground">{field.groupLabel}</p>
+                )}
+                <label className="block space-y-1.5">
+                  <span className="text-xs font-medium text-muted-foreground">{field.label}</span>
+                  <FieldInput
+                    field={field}
+                    value={values[field.path] ?? ""}
+                    onChange={(v) => setValues((prev) => ({ ...prev, [field.path]: v }))}
+                    t={t}
+                  />
+                </label>
+              </div>
             ))}
             <button
               type="button"
@@ -481,12 +496,31 @@ function CopyEditor({ slug, onBack, t, isAdmin }: { slug: string; onBack: () => 
         <div className="space-y-2">
           <h3 className="text-sm font-semibold text-foreground">{t.previewTitle}</h3>
           {!paid && <p className="text-xs text-muted-foreground">{t.previewNote}</p>}
+          {!paid && (
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-3 py-2">
+              <span className="text-xs font-medium text-foreground">
+                {t.coverSwitch}: {withCover ? t.coverOn : t.coverOff}
+              </span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={withCover}
+                aria-label={t.coverSwitch}
+                onClick={() => setWithCover((v) => !v)}
+                className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${withCover ? "bg-[#C8A24A]" : "bg-border"}`}
+              >
+                <span
+                  className={`absolute top-0.5 size-5 rounded-full bg-white shadow transition-all ${withCover ? "start-[1.35rem]" : "start-0.5"}`}
+                />
+              </button>
+            </div>
+          )}
           {paid ? (
             <iframe title={t.previewTitle} src={finalUrl} className="h-[640px] w-full rounded-2xl border border-border bg-card" />
-          ) : previewUrl ? (
+          ) : coverAwareUrl ? (
             <>
-              <iframe title={t.previewTitle} src={previewUrl} className="h-[640px] w-full rounded-2xl border border-border bg-card" />
-              <a href={previewUrl} target="_blank" rel="noreferrer" className="text-xs text-muted-foreground underline hover:text-foreground">
+              <iframe title={t.previewTitle} src={coverAwareUrl} className="h-[640px] w-full rounded-2xl border border-border bg-card" />
+              <a href={coverAwareUrl} target="_blank" rel="noreferrer" className="text-xs text-muted-foreground underline hover:text-foreground">
                 {t.openPreview}
               </a>
             </>

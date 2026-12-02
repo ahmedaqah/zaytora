@@ -34,6 +34,7 @@ const COPY = {
     removeTemplate: "إلغاء القالب",
     previewMarked: "معاينة بعلامة مائية",
     chooseFields: "الحقول التي يحق للزبون تعديلها",
+    catalogError: "تعذّر تحميل قائمة الحقول. أعد تحميل الصفحة وحاول مرة أخرى.",
     coverTitle: "صورة بطاقة القالب (تظهر للزبائن في الكتالوج)",
     coverHint: "يفضّل لقطة عمودية جميلة من الدعوة (JPG أو PNG أو WebP).",
     coverUpload: "رفع صورة",
@@ -64,6 +65,7 @@ const COPY = {
     removeTemplate: "Remove template",
     previewMarked: "Watermarked preview",
     chooseFields: "Fields the customer may edit",
+    catalogError: "Could not load the field list. Reload the page and try again.",
     coverTitle: "Template card picture (shown to customers in the catalog)",
     coverHint: "A good vertical shot of the invitation works best (JPG, PNG or WebP).",
     coverUpload: "Upload picture",
@@ -89,6 +91,7 @@ export default function AdminPrivateTemplatesPage() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const [savedSlug, setSavedSlug] = useState<string | null>(null);
+  const [catalogError, setCatalogError] = useState(false);
   const [cover, setCover] = useState("");
   const [coverUploading, setCoverUploading] = useState(false);
   const coverInput = useRef<HTMLInputElement>(null);
@@ -104,7 +107,6 @@ export default function AdminPrivateTemplatesPage() {
 
   useEffect(() => {
     void getPrivateTemplatesSettings().then((s) => setPublicEnabled(s.publicEnabled)).catch(() => setPublicEnabled(false));
-    void getTemplateFieldCatalog().then(setCatalog).catch(() => {});
     void reload();
   }, [reload]);
 
@@ -119,10 +121,21 @@ export default function AdminPrivateTemplatesPage() {
     }
   }
 
+  // The fields offered depend on the invitation's look (royal / ivory / swans / classic draw their text from
+  // different places), so the list is requested per invitation.
   function startEditing(invite: PrivateInviteDto) {
     setEditing(invite.slug);
-    setSelected(new Set(invite.editableFields ?? []));
+    setCatalog([]);
+    setCatalogError(false);
     setCover(invite.templateCoverUrl ?? "");
+    getTemplateFieldCatalog(invite.slug)
+      .then((fields) => {
+        setCatalog(fields);
+        // Fields saved earlier that this look does not draw are dropped from the selection.
+        const offered = new Set(fields.map((f) => f.path));
+        setSelected(new Set((invite.editableFields ?? []).filter((path) => offered.has(path))));
+      })
+      .catch(() => setCatalogError(true));
   }
 
   async function uploadCover(event: React.ChangeEvent<HTMLInputElement>) {
@@ -241,25 +254,34 @@ export default function AdminPrivateTemplatesPage() {
             {editing === invite.slug && (
               <div className="space-y-3 border-t border-border pt-3">
                 <p className="text-xs font-medium text-muted-foreground">{t.chooseFields}</p>
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {catalog.map((field) => (
-                    <label key={field.path} className="flex items-center gap-2 text-sm text-foreground">
-                      <input
-                        type="checkbox"
-                        checked={selected.has(field.path)}
-                        onChange={(e) =>
-                          setSelected((prev) => {
-                            const next = new Set(prev);
-                            if (e.target.checked) next.add(field.path);
-                            else next.delete(field.path);
-                            return next;
-                          })
-                        }
-                      />
-                      {field.label}
-                    </label>
-                  ))}
-                </div>
+                {catalogError && <p className="text-xs text-red-600">{t.catalogError}</p>}
+                {!catalogError && catalog.length === 0 && <LoaderIcon className="size-4 animate-spin text-muted-foreground" />}
+                {[...new Set(catalog.map((f) => f.group))].map((group) => (
+                  <div key={group} className="space-y-2">
+                    <p className="text-xs font-semibold text-foreground">{catalog.find((f) => f.group === group)?.groupLabel}</p>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {catalog
+                        .filter((f) => f.group === group)
+                        .map((field) => (
+                          <label key={field.path} className="flex items-center gap-2 text-sm text-foreground">
+                            <input
+                              type="checkbox"
+                              checked={selected.has(field.path)}
+                              onChange={(e) =>
+                                setSelected((prev) => {
+                                  const next = new Set(prev);
+                                  if (e.target.checked) next.add(field.path);
+                                  else next.delete(field.path);
+                                  return next;
+                                })
+                              }
+                            />
+                            {field.label}
+                          </label>
+                        ))}
+                    </div>
+                  </div>
+                ))}
                 <div className="space-y-2 border-t border-border pt-3">
                   <p className="text-xs font-medium text-muted-foreground">{t.coverTitle}</p>
                   <p className="text-xs text-muted-foreground">{t.coverHint}</p>

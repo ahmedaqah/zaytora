@@ -148,13 +148,29 @@ public class PrivateTemplatesController(
         return Ok(new PrivateTemplateSettingsDto { PublicEnabled = flag.Enabled });
     }
 
-    // GET /api/private-templates/catalog: every field a template may open for customers.
+    // GET /api/private-templates/catalog?slug=...: the fields a template may open for customers. With a slug only the
+    // fields that invitation's look (layout.mode) actually draws are returned; without one, every field.
     [HttpGet("catalog")]
     [Authorize]
-    public async Task<ActionResult<IEnumerable<PrivateTemplateFieldCatalogDto>>> GetCatalog(CancellationToken ct)
+    public async Task<ActionResult<IEnumerable<PrivateTemplateFieldCatalogDto>>> GetCatalog([FromQuery] string? slug, CancellationToken ct)
     {
         if (!await CanUseAsync(ct)) return NotFound();
-        return Ok(PrivateTemplateCatalog.Fields.Select(f => new PrivateTemplateFieldCatalogDto { Path = f.Path, Label = f.Label, Type = f.Type }));
+
+        IEnumerable<PrivateTemplateField> fields = PrivateTemplateCatalog.Fields;
+        if (!string.IsNullOrWhiteSpace(slug))
+        {
+            var row = await db.PrivateInvites.AsNoTracking().FirstOrDefaultAsync(i => i.Slug == slug, ct);
+            if (row is null) return NotFound(new { message = "Invitation not found." });
+            fields = PrivateTemplateCatalog.FieldsFor(PrivateTemplateCatalog.LookOf(row.ConfigJson));
+        }
+        return Ok(fields.Select(f => new PrivateTemplateFieldCatalogDto
+        {
+            Path = f.Path,
+            Label = f.Label,
+            Type = f.Type,
+            Group = f.Group,
+            GroupLabel = PrivateTemplateCatalog.GroupLabels.GetValueOrDefault(f.Group, f.Group),
+        }));
     }
 
     // ---- Admin: choose templates ----
@@ -173,9 +189,11 @@ public class PrivateTemplatesController(
         }
 
         var fields = request.EditableFields.Distinct().ToList();
-        if (fields.Any(path => PrivateTemplateCatalog.Find(path) is null))
+        var look = PrivateTemplateCatalog.LookOf(row.ConfigJson);
+        if (fields.Any(path => PrivateTemplateCatalog.Find(path) is not { } f || !f.AppliesTo(look)))
         {
-            return BadRequest(new { message = "Unknown field." });
+            // Unknown, or a field this invitation's look never draws (it would do nothing for the customer).
+            return BadRequest(new { message = "Unknown field, or one this invitation's look does not show." });
         }
         if (request.IsTemplate && fields.Count == 0)
         {
@@ -185,7 +203,7 @@ public class PrivateTemplatesController(
         // The card picture: one of our own uploaded images, or none. It is dropped together with the template flag.
         var cover = request.IsTemplate ? (request.CoverImageUrl ?? string.Empty).Trim() : string.Empty;
         if (cover.Length > 0
-            && (PrivateTemplateCatalog.Validate(new PrivateTemplateField("templateCover", "Card picture", "image"), cover) is not null
+            && (PrivateTemplateCatalog.Validate(new PrivateTemplateField("templateCover", "Card picture", "image", "media", "all"), cover) is not null
                 || !IsOwnStorageUrl(cover)))
         {
             return BadRequest(new { message = "Upload the card picture first." });
@@ -289,17 +307,21 @@ public class PrivateTemplatesController(
         JsonNode? root = null;
         try { root = JsonNode.Parse(row.ConfigJson); } catch (JsonException) { }
 
+        // In catalog order (grouped), and only fields this invitation's look draws: templates saved before the fields were
+        // tied to a look may list some that do nothing, and those are simply not offered.
+        var look = PrivateTemplateCatalog.LookOf(row.ConfigJson);
+        var editable = ReadEditable(row).ToHashSet();
         var fields = new List<PrivateTemplateFieldDto>();
-        foreach (var path in ReadEditable(row))
+        foreach (var field in PrivateTemplateCatalog.FieldsFor(look).Where(f => editable.Contains(f.Path)))
         {
-            var field = PrivateTemplateCatalog.Find(path);
-            if (field is null) continue;
             fields.Add(new PrivateTemplateFieldDto
             {
                 Path = field.Path,
                 Label = field.Label,
                 Type = field.Type,
-                Value = PrivateTemplateCatalog.Read(root, path) ?? string.Empty,
+                Group = field.Group,
+                GroupLabel = PrivateTemplateCatalog.GroupLabels.GetValueOrDefault(field.Group, field.Group),
+                Value = PrivateTemplateCatalog.Read(root, path: field.Path) ?? string.Empty,
             });
         }
 
@@ -323,7 +345,8 @@ public class PrivateTemplatesController(
         var row = await LoadOwnCopyAsync(slug, track: true, ct);
         if (row is null) return NotFound();
 
-        var allowed = ReadEditable(row).ToHashSet();
+        var look = PrivateTemplateCatalog.LookOf(row.ConfigJson);
+        var allowed = ReadEditable(row).Where(path => PrivateTemplateCatalog.Find(path)?.AppliesTo(look) == true).ToHashSet();
         JsonObject? root;
         try { root = JsonNode.Parse(row.ConfigJson) as JsonObject; } catch (JsonException) { root = null; }
         if (root is null) return Problem("Invitation content is damaged.", statusCode: 500);

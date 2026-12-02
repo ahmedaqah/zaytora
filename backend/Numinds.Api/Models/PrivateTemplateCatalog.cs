@@ -3,33 +3,112 @@ using System.Text.RegularExpressions;
 
 namespace Numinds.Api.Models;
 
+// How an invitation is drawn: its look (layout.mode: classic, ivory, royal, swans) and whether its closing card is on
+// (closing.card.enabled), which decides what the closing section shows in the royal and swans looks.
+public sealed record PrivateTemplateLook(string Mode, bool CardEnabled);
+
 // One config path a customer may be allowed to change in their copy of a private-invitation template.
-public sealed record PrivateTemplateField(string Path, string Label, string Type);
+// Group is a heading key for the form; Modes lists the looks that actually draw this field, "all", or one of two
+// special rules for the closing section. A field a look does not draw is never offered for it: the looks read their
+// text from different places (e.g. royal/swans show royal.invite and the two family columns, not hero.intro / hero.quote).
+//   closingText: the closing sentence and signature: classic and ivory, and royal only while its closing card is off
+//                (swans always draws the card instead).
+//   closingCard: the closing card's names and date: royal and swans while the closing card is on.
+public sealed record PrivateTemplateField(string Path, string Label, string Type, string Group, string Modes)
+{
+    public bool AppliesTo(PrivateTemplateLook look) => Modes switch
+    {
+        "all" => true,
+        "closingText" => look.Mode is "classic" or "ivory" || (look.Mode == "royal" && !look.CardEnabled),
+        "closingCard" => look.Mode is "royal" or "swans" && look.CardEnabled,
+        _ => Modes.Split(',').Contains(look.Mode),
+    };
+}
 
 // The only config paths customers can ever edit. A template stores a subset of these (EditableFieldsJson); the
 // server rejects any other path, so a customer can never reach the design, fonts, colours, media or layout.
 public static partial class PrivateTemplateCatalog
 {
+    public const string DefaultMode = "classic";
+    private static readonly string[] KnownModes = ["classic", "ivory", "royal", "swans"];
+
+    public static readonly IReadOnlyDictionary<string, string> GroupLabels = new Dictionary<string, string>
+    {
+        ["main"] = "النصوص الرئيسية",
+        ["family"] = "العائلتان",
+        ["date"] = "الموعد والمكان",
+        ["closing"] = "الختام والتواصل",
+        ["media"] = "الصورة والموسيقى",
+    };
+
     public static readonly IReadOnlyList<PrivateTemplateField> Fields =
     [
-        new("hero.occasion", "المناسبة (مثل: حفل زفاف)", "text"),
-        new("hero.name1", "الاسم الأول", "text"),
-        new("hero.name2", "الاسم الثاني", "text"),
-        new("hero.intro", "نص الدعوة", "textarea"),
-        new("hero.quote", "العبارة الافتتاحية", "textarea"),
-        new("hero.dateText", "نص التاريخ الظاهر", "text"),
-        new("event.start", "موعد بداية الحفل", "datetime"),
-        new("event.end", "موعد نهاية الحفل", "datetime"),
-        new("location.venue", "اسم القاعة / المكان", "text"),
-        new("location.address", "العنوان", "text"),
-        new("location.mapUrl", "رابط الخريطة", "url"),
-        new("closing.text", "عبارة الختام", "text"),
-        new("closing.sign", "التوقيع", "text"),
-        new("rsvp.whatsapp", "رقم واتساب لتأكيد الحضور", "phone"),
-        new("rsvp.whatsapp2", "رقم واتساب ثانٍ (اختياري)", "phone"),
-        new("ogImage", "صورة معاينة الرابط (واتساب)", "image"),
-        new("media.music", "الموسيقى", "audio"),
+        // main — what each look draws in its opening
+        new("hero.bismillah", "البسملة", "text", "main", "classic,ivory"),
+        new("hero.eyebrow", "السطر اللاتيني أعلى الأسماء", "text", "main", "classic"),
+        new("hero.name1", "الاسم الأول", "text", "main", "classic,ivory"),
+        new("hero.name2", "الاسم الثاني", "text", "main", "classic,ivory"),
+        new("hero.occasion", "المناسبة (مثل: حفل زفاف)", "text", "main", "classic,ivory"),
+        new("hero.dateText", "نص التاريخ الظاهر", "text", "main", "all"),
+        new("hero.quote", "العبارة الرئيسية", "textarea", "main", "classic"),
+        new("hero.verse", "الآية / المصدر تحت العبارة", "text", "main", "classic"),
+        new("hero.intro", "نص الدعوة", "textarea", "main", "classic,ivory"),
+        new("royal.bismillah", "البسملة", "text", "main", "royal,swans"),
+        new("royal.invite", "جملة الدعوة", "textarea", "main", "royal,swans"),
+        new("royal.middle", "النص الأوسط بين العائلتين", "textarea", "main", "royal,swans"),
+        new("ivory.dateLead", "عبارة قبل التاريخ (مثل: وذلك بمشيئة الله)", "text", "main", "ivory"),
+        new("ivory.weekday", "اليوم", "text", "main", "ivory"),
+        new("ivory.hijri", "التاريخ الهجري", "text", "main", "ivory"),
+        new("ivory.detailsTitle", "عنوان قسم التفاصيل", "text", "date", "ivory"),
+        new("ivory.detailsSub", "العبارة تحت العنوان", "text", "date", "ivory"),
+        // family columns (royal / swans)
+        new("royal.right.title", "العمود الأيمن: اللقب", "text", "family", "royal,swans"),
+        new("royal.right.father", "العمود الأيمن: اسم الأب", "textarea", "family", "royal,swans"),
+        new("royal.right.rel", "العمود الأيمن: الصلة (مثل: نجله)", "text", "family", "royal,swans"),
+        new("royal.right.name", "العمود الأيمن: الاسم", "text", "family", "royal,swans"),
+        new("royal.right.extra", "العمود الأيمن: سطر إضافي", "textarea", "family", "royal,swans"),
+        new("royal.left.title", "العمود الأيسر: اللقب", "text", "family", "royal,swans"),
+        new("royal.left.father", "العمود الأيسر: اسم الأب", "textarea", "family", "royal,swans"),
+        new("royal.left.rel", "العمود الأيسر: الصلة (مثل: ابنته)", "text", "family", "royal,swans"),
+        new("royal.left.name", "العمود الأيسر: الاسم", "text", "family", "royal,swans"),
+        new("royal.left.extra", "العمود الأيسر: سطر إضافي", "textarea", "family", "royal,swans"),
+        // date and place — every look
+        new("event.start", "موعد بداية الحفل", "datetime", "date", "all"),
+        new("event.end", "موعد نهاية الحفل", "datetime", "date", "all"),
+        new("location.venue", "اسم القاعة / المكان", "text", "date", "all"),
+        new("location.address", "العنوان", "text", "date", "all"),
+        new("location.mapUrl", "رابط الخريطة", "url", "date", "all"),
+        new("ivory.venueLabel", "عنوان قسم المكان", "text", "date", "ivory"),
+        // closing and contact — every look
+        new("closing.text", "عبارة الختام", "text", "closing", "closingText"),
+        new("closing.sign", "التوقيع", "text", "closing", "closingText"),
+        new("closing.card.name1", "بطاقة الختام: الاسم الأول", "text", "closing", "closingCard"),
+        new("closing.card.name2", "بطاقة الختام: الاسم الثاني", "text", "closing", "closingCard"),
+        new("closing.card.date", "بطاقة الختام: التاريخ", "text", "closing", "closingCard"),
+        new("rsvp.whatsapp", "رقم واتساب لتأكيد الحضور", "phone", "closing", "all"),
+        new("rsvp.whatsapp2", "رقم واتساب ثانٍ (اختياري)", "phone", "closing", "all"),
+        // media — every look
+        new("ogImage", "صورة معاينة الرابط (واتساب)", "image", "media", "all"),
+        new("media.music", "الموسيقى", "audio", "media", "all"),
     ];
+
+    // The look of an invitation, defaulting to classic like the renderer does.
+    public static PrivateTemplateLook LookOf(string configJson)
+    {
+        try
+        {
+            var root = JsonNode.Parse(configJson);
+            var mode = Read(root, "layout.mode");
+            var cardOn = root?["closing"]?["card"]?["enabled"]?.GetValue<bool>() ?? false;
+            return new PrivateTemplateLook(mode is not null && KnownModes.Contains(mode) ? mode : DefaultMode, cardOn);
+        }
+        catch (Exception e) when (e is System.Text.Json.JsonException or InvalidOperationException or FormatException)
+        {
+            return new PrivateTemplateLook(DefaultMode, false);
+        }
+    }
+
+    public static IEnumerable<PrivateTemplateField> FieldsFor(PrivateTemplateLook look) => Fields.Where(f => f.AppliesTo(look));
 
     private static readonly Dictionary<string, PrivateTemplateField> ByPath = Fields.ToDictionary(f => f.Path);
 
@@ -104,5 +183,7 @@ public static partial class PrivateTemplateCatalog
             cur = next;
         }
         cur[keys[^1]] = value;
+        // a customer-supplied song must play even if the template ships with music switched off
+        if (path == "media.music" && !string.IsNullOrWhiteSpace(value)) cur["musicEnabled"] = true;
     }
 }

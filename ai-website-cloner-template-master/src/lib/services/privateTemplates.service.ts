@@ -11,6 +11,9 @@ export interface TemplateFieldCatalogItem {
   path: string;
   label: string;
   type: TemplateFieldType;
+  // Heading the field is listed under (the server sends the Arabic label).
+  group: string;
+  groupLabel: string;
 }
 
 export interface PrivateTemplateCard {
@@ -42,8 +45,9 @@ export function setPrivateTemplatesPublic(publicEnabled: boolean) {
   return apiClient.put<{ publicEnabled: boolean }>("/private-templates/settings", { publicEnabled });
 }
 
-export function getTemplateFieldCatalog() {
-  return apiClient.get<TemplateFieldCatalogItem[]>("/private-templates/catalog");
+// The fields an invitation's look actually draws (royal / ivory / swans / classic show their text from different places).
+export function getTemplateFieldCatalog(slug: string) {
+  return apiClient.get<TemplateFieldCatalogItem[]>(`/private-templates/catalog?slug=${encodeURIComponent(slug)}`);
 }
 
 // Admin — mark / unmark an invitation as a customer template and choose its editable fields.

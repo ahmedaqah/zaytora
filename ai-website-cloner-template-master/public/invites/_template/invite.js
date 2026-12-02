@@ -1223,7 +1223,11 @@
       if (window.parent !== window) window.parent.postMessage({ type: 'zaytora-invite-ready' }, location.origin);
       return;
     }
-    if (window.__ZAYTORA_INVITE__ && window.__ZAYTORA_INVITE__.config) { render(window.__ZAYTORA_INVITE__.config, {}); return; }
+    if (window.__ZAYTORA_INVITE__ && window.__ZAYTORA_INVITE__.config) {
+      /* skipCover: editor preview with the cover switched off (the server only sends it on a watermarked preview) */
+      render(window.__ZAYTORA_INVITE__.config, window.__ZAYTORA_INVITE__.skipCover === true ? { skipCover: true, noAutoMusic: true } : {});
+      return;
+    }
     fetch(BASE + 'config.json', { cache: 'no-cache' })
       .then(function (r) { if (!r.ok) throw new Error('config ' + r.status); return r.json(); })
       .then(function (cfg) { render(cfg, {}); })
