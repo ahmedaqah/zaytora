@@ -328,6 +328,9 @@ function CopyEditor({ slug, onBack, t, isAdmin }: { slug: string; onBack: () => 
   // Preview with the opening cover or straight on the content. Off by default: while editing, the cover would
   // cover the page again after every save; switching it on shows the invitation the way a guest first sees it.
   const [withCover, setWithCover] = useState(false);
+  const frameRef = useRef<HTMLIFrameElement>(null);
+  const liveReady = useRef(false);
+  const valuesRef = useRef<Record<string, string>>({});
 
   const refreshPreview = useCallback(async () => {
     try {
@@ -337,6 +340,36 @@ function CopyEditor({ slug, onBack, t, isAdmin }: { slug: string; onBack: () => 
       setPreviewUrl(null);
     }
   }, [slug]);
+
+  // Live editing: every change in the form is sent to the preview page (same origin), which redraws at once without
+  // saving anything. Only while the cover is off (a redraw would close the opened cover again).
+  const sendLive = useCallback((vals: Record<string, string>) => {
+    const win = frameRef.current?.contentWindow;
+    if (win && liveReady.current) win.postMessage({ type: "zaytora-live-values", values: vals }, window.location.origin);
+  }, []);
+
+  useEffect(() => {
+    function onMsg(e: MessageEvent) {
+      if (e.origin !== window.location.origin || e.source !== frameRef.current?.contentWindow) return;
+      if ((e.data as { type?: string } | null)?.type === "zaytora-live-ready") {
+        liveReady.current = true;
+        sendLive(valuesRef.current);
+      }
+    }
+    window.addEventListener("message", onMsg);
+    return () => window.removeEventListener("message", onMsg);
+  }, [sendLive]);
+
+  useEffect(() => {
+    valuesRef.current = values;
+    if (withCover) return;
+    const timer = setTimeout(() => sendLive(values), 250);
+    return () => clearTimeout(timer);
+  }, [values, withCover, sendLive]);
+
+  useEffect(() => {
+    liveReady.current = false; // a new page is loading in the frame; it announces itself when ready
+  }, [previewUrl, withCover]);
 
   const load = useCallback(async () => {
     try {
@@ -519,7 +552,7 @@ function CopyEditor({ slug, onBack, t, isAdmin }: { slug: string; onBack: () => 
             <iframe title={t.previewTitle} src={finalUrl} className="h-[640px] w-full rounded-2xl border border-border bg-card" />
           ) : coverAwareUrl ? (
             <>
-              <iframe title={t.previewTitle} src={coverAwareUrl} className="h-[640px] w-full rounded-2xl border border-border bg-card" />
+              <iframe ref={frameRef} title={t.previewTitle} src={coverAwareUrl} className="h-[640px] w-full rounded-2xl border border-border bg-card" />
               <a href={coverAwareUrl} target="_blank" rel="noreferrer" className="text-xs text-muted-foreground underline hover:text-foreground">
                 {t.openPreview}
               </a>

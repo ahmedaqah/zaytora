@@ -1225,7 +1225,26 @@
     }
     if (window.__ZAYTORA_INVITE__ && window.__ZAYTORA_INVITE__.config) {
       /* skipCover: editor preview with the cover switched off (the server only sends it on a watermarked preview) */
-      render(window.__ZAYTORA_INVITE__.config, window.__ZAYTORA_INVITE__.skipCover === true ? { skipCover: true, noAutoMusic: true } : {});
+      var base0 = window.__ZAYTORA_INVITE__.config, skip0 = window.__ZAYTORA_INVITE__.skipCover === true;
+      render(base0, skip0 ? { skipCover: true, noAutoMusic: true } : {});
+      /* live editing: the customer editor sends the form values (same origin) and the page redraws at once, nothing is saved.
+         Only on a watermarked page, i.e. an unpaid copy / template preview, never on a real invitation. */
+      if (window.__ZAYTORA_INVITE__.watermark === true && window.parent !== window) {
+        window.addEventListener('message', function (e) {
+          if (e.origin !== location.origin || !e.data || e.data.type !== 'zaytora-live-values' || !e.data.values) return;
+          var cfg = JSON.parse(JSON.stringify(base0 || {}));
+          Object.keys(e.data.values).forEach(function (path) {
+            var v = e.data.values[path];
+            if (typeof v !== 'string' || !/^[A-Za-z0-9_.]+$/.test(path) || /(^|\.)(__proto__|constructor|prototype)(\.|$)/.test(path)) return;
+            var ks = path.split('.'), o = cfg;
+            for (var i = 0; i < ks.length - 1; i++) { if (!o[ks[i]] || typeof o[ks[i]] !== 'object') o[ks[i]] = {}; o = o[ks[i]]; }
+            o[ks[ks.length - 1]] = v;
+            if (path === 'media.music' && v) o.musicEnabled = true;
+          });
+          render(cfg, { skipCover: skip0, keepScroll: true, noAutoMusic: true });
+        });
+        window.parent.postMessage({ type: 'zaytora-live-ready' }, location.origin);
+      }
       return;
     }
     fetch(BASE + 'config.json', { cache: 'no-cache' })
