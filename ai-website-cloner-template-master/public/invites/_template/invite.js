@@ -233,7 +233,7 @@
       /* u:2 (stickers added from now on): position measured in the same width-based unit as the size (cqw), so it stays put on every screen.
          x = 0..100 across the content width; y = offset from the centre of the opening scene, or from the top of the paper. Older stickers keep the old % maths. */
       var fx2 = s.u === 2, pos = fx2
-        ? 'left:calc(50% + ' + (num(s.x, 50, -30, 130) - 50) + 'cqw);top:' + (anchor === 'scene' ? 'calc(' + (document.body.classList.contains('ivory') ? '38cqw' : '50%') + ' + ' + num(s.y, -80, -400, 400) + 'cqw)' : num(s.y, 20, -60, 4000) + 'cqw')
+        ? 'left:calc(50% + ' + (num(s.x, 50, -30, 130) - 50) + 'cqw);top:' + (anchor === 'scene' ? 'calc(' + (document.body.classList.contains('ivory') ? '38cqw' : 'calc(50% - var(--sg, 0px) / 2)') + ' + ' + num(s.y, -80, -400, 400) + 'cqw)' : num(s.y, 20, -60, 4000) + 'cqw')
         : 'left:' + num(s.x, 50, -30, 130) + '%;top:' + num(s.y, 20, -30, 130) + '%';
       var st = pos + ';width:' + num(s.w, 30, 3, 200) + 'cqw;opacity:' + num(s.op, 1, 0.05, 1) +
         ';--rot:' + num(s.rot, 0, -180, 180) + 'deg;z-index:' + (s.layer === 'back' ? 1 : 3);
@@ -1025,6 +1025,23 @@
       live.timers.push(setTimeout(function () { papers.forEach(function (p) { p.classList.add('in'); }); }, 12000));
     } else papers.forEach(function (p) { p.classList.add('in'); });
 
+    /* swans first card: the text sits in a box of fixed height over the picture and is centred, so text taller than the box used to
+       overflow equally at the top and bottom (the first lines were cut off, out of reach). Now the card grows by exactly the missing
+       height. The background is fixed to the screen, so it is not cropped or stretched, and the stickers on this card keep their
+       distance from its top (--sg, see stickersHtml); everything below simply moves down. */
+    var stg = document.getElementById('stage'), rcn = document.getElementById('rcontent');
+    if (stg && rcn && rcn.children.length) {
+      var fitStage = function () {
+        stg.style.height = ''; stg.style.removeProperty('--sg');
+        var a = rcn.firstElementChild, z = rcn.lastElementChild;
+        var need = z.offsetTop + z.offsetHeight - a.offsetTop + 28, H = stg.offsetHeight, g = Math.ceil(need / 0.81 - H);
+        if (g > 0 && H > 0) { stg.style.height = (H + g) + 'px'; stg.style.setProperty('--sg', g + 'px'); }
+      };
+      fitStage();
+      on(window, 'resize', fitStage); on(window, 'load', fitStage);
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitStage);
+    }
+
     /* stickers tied to a section: top = that section's top + offset in width units, recomputed whenever the page reflows */
     var tied = [].slice.call(document.querySelectorAll('.stk-layer .stk[data-sec]'));
     if (tied.length) {
@@ -1058,7 +1075,7 @@
           try { st.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ }
           function mv(ev) {
             if (fixed) {
-              var fx = (ev.clientX - cl) / cw * 100, sc = st.dataset.a === 'scene', py = ev.clientY - (sc ? box.top + (document.body.classList.contains('ivory') ? 0.38 * cw : box.height / 2) : box.top), fy = py / cw * 100;
+              var fx = (ev.clientX - cl) / cw * 100, sc = st.dataset.a === 'scene', py = ev.clientY - (sc ? box.top + (document.body.classList.contains('ivory') ? 0.38 * cw : (box.height - (parseFloat(getComputedStyle(st.parentNode).getPropertyValue('--sg')) || 0)) / 2) : box.top), fy = py / cw * 100;
               pos = { x: Math.round(Math.max(-30, Math.min(130, fx)) * 10) / 10, y: Math.round(Math.max(sc ? -400 : -60, Math.min(sc ? 400 : 4000, fy)) * 10) / 10 };
               st.style.left = 'calc(50% + ' + (pos.x - 50) + 'cqw)';
               if (!sc && (swansLook() || document.body.classList.contains('ivory'))) { /* tie it to the section it is over, so it follows that section on every screen */
@@ -1070,7 +1087,7 @@
                 pos.y = hit && key ? Math.round((py - hit.offsetTop) / (pos.rel ? hit.offsetHeight : cw) * 1000) / 10 : Math.round(py / cw * 1000) / 10;
                 return;
               }
-              st.style.top = sc ? 'calc(' + (document.body.classList.contains('ivory') ? '38cqw' : '50%') + ' + ' + pos.y + 'cqw)' : pos.y + 'cqw';
+              st.style.top = sc ? 'calc(' + (document.body.classList.contains('ivory') ? '38cqw' : 'calc(50% - var(--sg, 0px) / 2)') + ' + ' + pos.y + 'cqw)' : pos.y + 'cqw';
               return;
             }
             var x = (ev.clientX - box.left) / box.width * 100, y = (ev.clientY - box.top) / box.height * 100;
