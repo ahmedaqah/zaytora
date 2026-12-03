@@ -32,6 +32,7 @@ public class NumindsDbContext(DbContextOptions<NumindsDbContext> options)
     public DbSet<ThankYouSuggestion> ThankYouSuggestions => Set<ThankYouSuggestion>();
     public DbSet<PrivateInvite> PrivateInvites => Set<PrivateInvite>();
     public DbSet<PrivateInviteRsvp> PrivateInviteRsvps => Set<PrivateInviteRsvp>();
+    public DbSet<PrivateInviteGuestLink> PrivateInviteGuestLinks => Set<PrivateInviteGuestLink>();
     public DbSet<SiteFlag> SiteFlags => Set<SiteFlag>();
     public DbSet<MusicSuggestion> MusicSuggestions => Set<MusicSuggestion>();
     public DbSet<SupportMessage> SupportMessages => Set<SupportMessage>();
@@ -397,6 +398,23 @@ public class NumindsDbContext(DbContextOptions<NumindsDbContext> options)
             entity.HasOne(r => r.PrivateInvite)
                 .WithMany(i => i.Rsvps)
                 .HasForeignKey(r => r.PrivateInviteId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(r => r.GuestLinkId).IsUnique();
+            entity.HasOne(r => r.GuestLink)
+                .WithOne(l => l.Rsvp)
+                .HasForeignKey<PrivateInviteRsvp>(r => r.GuestLinkId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<PrivateInviteGuestLink>(entity =>
+        {
+            entity.Property(l => l.Code).HasMaxLength(32).IsRequired();
+            entity.Property(l => l.Note).HasMaxLength(120);
+            entity.HasIndex(l => l.Code).IsUnique();
+            entity.HasIndex(l => l.PrivateInviteId);
+            entity.HasOne(l => l.PrivateInvite)
+                .WithMany(i => i.GuestLinks)
+                .HasForeignKey(l => l.PrivateInviteId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
 

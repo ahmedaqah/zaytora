@@ -45,4 +45,5 @@ public class PrivateInvite
 
     // Guest answers sent from the invitation page itself (config.rsvp.mode == "site").
     public List<PrivateInviteRsvp> Rsvps { get; set; } = [];
+    public List<PrivateInviteGuestLink> GuestLinks { get; set; } = [];
 }

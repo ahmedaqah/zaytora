@@ -570,6 +570,8 @@ public partial class PrivateInvitesController(
 
     // POST /api/private-invites/{slug}/rsvp (anonymous, from the guest's invitation page). Only invitations whose
     // config says rsvp.mode == "site" accept answers; every other invitation answers 404 as if the route did not exist.
+    // An answer that carries a personal link code (?g=) is accepted whatever the mode says, is capped at that link's
+    // MaxGuests, and replaces the link's earlier answer (one answer per link).
     [HttpPost("{slug}/rsvp")]
     public async Task<IActionResult> SubmitRsvp(
         string slug,
@@ -577,9 +579,18 @@ public partial class PrivateInvitesController(
         CancellationToken cancellationToken)
     {
         var row = await db.PrivateInvites.AsNoTracking().FirstOrDefaultAsync(i => i.Slug == slug, cancellationToken);
-        if (row is null || row.IsPaused || IsGated(row) || !ReadRsvpSettings(row.ConfigJson).Site)
+        var code = string.IsNullOrWhiteSpace(request.Code) ? null : request.Code.Trim();
+        if (row is null || row.IsPaused || IsGated(row) || (code is null && !ReadRsvpSettings(row.ConfigJson).Site))
         {
             return NotFound();
+        }
+
+        PrivateInviteGuestLink? link = null;
+        if (code is not null)
+        {
+            link = await db.PrivateInviteGuestLinks
+                .FirstOrDefaultAsync(l => l.Code == code && l.PrivateInviteId == row.Id, cancellationToken);
+            if (link is null) return NotFound();
         }
 
         var name = (request.GuestName ?? string.Empty).Trim();
@@ -592,7 +603,26 @@ public partial class PrivateInvitesController(
         var message = string.IsNullOrWhiteSpace(request.Message) ? null : request.Message.Trim();
         if (message is { Length: > 1000 }) message = message[..1000];
 
-        int? count = request.Attending == false ? null : Math.Clamp(request.GuestCount ?? 1, 1, 30);
+        // The cap of a personal link is enforced here, not only in the page: the number is clamped, not rejected.
+        var highest = link?.MaxGuests ?? 30;
+        int? count = request.Attending == false ? null : Math.Clamp(request.GuestCount ?? 1, 1, highest);
+
+        if (link is not null)
+        {
+            // One answer per link: answering again (a change of mind) updates it.
+            var existing = await db.PrivateInviteRsvps.FirstOrDefaultAsync(r => r.GuestLinkId == link.Id, cancellationToken);
+            if (existing is not null)
+            {
+                existing.GuestName = name;
+                existing.Attending = request.Attending;
+                existing.GuestCount = count;
+                existing.Message = message;
+                existing.CreatedAt = DateTime.UtcNow;
+                await db.SaveChangesAsync(cancellationToken);
+                notifier.NotifyReply($"pi:{row.Slug}", row.Title, $"{name}: {(request.Attending == false ? "اعتذار" : "حضور")}");
+                return NoContent();
+            }
+        }
 
         var total = await db.PrivateInviteRsvps.CountAsync(r => r.PrivateInviteId == row.Id, cancellationToken);
         if (total >= MaxRsvpsPerInvite)
@@ -619,11 +649,152 @@ public partial class PrivateInvitesController(
             GuestCount = count,
             Message = message,
             CreatedAt = DateTime.UtcNow,
+            GuestLinkId = link?.Id,
         });
-        await db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException) when (link is not null)
+        {
+            // two taps of the same link raced: the other one won (unique index on GuestLinkId)
+            return NoContent();
+        }
 
         notifier.NotifyReply($"pi:{row.Slug}", row.Title, $"{name}: {(request.Attending == false ? "اعتذار" : "حضور")}");
         return NoContent();
+    }
+
+    // ---- Personal links ("ضيوفي"): the owner makes a link with a highest number of guests and sends it to a family ----
+    private const int MaxGuestLinksPerInvite = 500;
+
+    // GET /api/private-invites/{slug}/guest-links (owner / admin).
+    [HttpGet("{slug}/guest-links")]
+    [Authorize]
+    public async Task<ActionResult<List<PrivateInviteGuestLinkDto>>> ListGuestLinks(string slug, CancellationToken cancellationToken)
+    {
+        var row = await LoadForOwnerAsync(slug, cancellationToken);
+        if (row is null) return NotFound();
+
+        var links = await db.PrivateInviteGuestLinks.AsNoTracking()
+            .Include(l => l.Rsvp)
+            .Where(l => l.PrivateInviteId == row.Id)
+            .OrderBy(l => l.CreatedAt)
+            .ToListAsync(cancellationToken);
+        return Ok(links.Select(l => new PrivateInviteGuestLinkDto
+        {
+            Id = l.Id.ToString(),
+            Code = l.Code,
+            MaxGuests = l.MaxGuests,
+            Note = l.Note,
+            CreatedAt = l.CreatedAt,
+            Status = l.Rsvp is null ? "pending" : l.Rsvp.Attending == false ? "declined" : "attending",
+            GuestName = l.Rsvp?.GuestName,
+            GuestCount = l.Rsvp?.GuestCount,
+            Message = l.Rsvp?.Message,
+            AnsweredAt = l.Rsvp?.CreatedAt,
+        }).ToList());
+    }
+
+    // POST /api/private-invites/{slug}/guest-links (owner / admin): one new link, 1..30 guests.
+    [HttpPost("{slug}/guest-links")]
+    [Authorize]
+    public async Task<ActionResult<PrivateInviteGuestLinkDto>> CreateGuestLink(
+        string slug,
+        [FromBody] PrivateInviteGuestLinkCreateRequest request,
+        CancellationToken cancellationToken)
+    {
+        var row = await LoadForOwnerAsync(slug, cancellationToken);
+        if (row is null) return NotFound();
+        if (IsGated(row)) return NotFound();
+        if (request.MaxGuests < 1 || request.MaxGuests > 30)
+        {
+            return BadRequest(new { message = "Guests must be between 1 and 30." });
+        }
+
+        var count = await db.PrivateInviteGuestLinks.CountAsync(l => l.PrivateInviteId == row.Id, cancellationToken);
+        if (count >= MaxGuestLinksPerInvite)
+        {
+            return BadRequest(new { message = "Too many links." });
+        }
+
+        var note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
+        if (note is { Length: > 120 }) note = note[..120];
+
+        var link = new PrivateInviteGuestLink
+        {
+            Id = Guid.NewGuid(),
+            PrivateInviteId = row.Id,
+            Code = NewGuestCode(),
+            MaxGuests = request.MaxGuests,
+            Note = note,
+            CreatedAt = DateTime.UtcNow,
+        };
+        db.PrivateInviteGuestLinks.Add(link);
+        await db.SaveChangesAsync(cancellationToken);
+
+        return Ok(new PrivateInviteGuestLinkDto
+        {
+            Id = link.Id.ToString(),
+            Code = link.Code,
+            MaxGuests = link.MaxGuests,
+            Note = link.Note,
+            CreatedAt = link.CreatedAt,
+        });
+    }
+
+    // DELETE /api/private-invites/{slug}/guest-links/{id}: remove a link and its answer.
+    [HttpDelete("{slug}/guest-links/{linkId:guid}")]
+    [Authorize]
+    public async Task<IActionResult> DeleteGuestLink(string slug, Guid linkId, CancellationToken cancellationToken)
+    {
+        var row = await LoadForOwnerAsync(slug, cancellationToken);
+        if (row is null) return NotFound();
+
+        var link = await db.PrivateInviteGuestLinks.FirstOrDefaultAsync(
+            l => l.Id == linkId && l.PrivateInviteId == row.Id, cancellationToken);
+        if (link is null) return NotFound();
+
+        db.PrivateInviteGuestLinks.Remove(link);
+        await db.SaveChangesAsync(cancellationToken);
+        return NoContent();
+    }
+
+    // GET /api/private-invites/{slug}/guest/{code} (public): what the invitation page needs for a personal link: the highest
+    // number of guests and the guest's own earlier answer. Unknown codes answer 404.
+    [HttpGet("{slug}/guest/{code}")]
+    public async Task<ActionResult<PrivateInviteGuestInfoDto>> GetGuestInfo(string slug, string code, CancellationToken cancellationToken)
+    {
+        if (code.Length is < 6 or > 32) return NotFound();
+        var row = await db.PrivateInvites.AsNoTracking().FirstOrDefaultAsync(i => i.Slug == slug, cancellationToken);
+        if (row is null || row.IsPaused || IsGated(row)) return NotFound();
+
+        var link = await db.PrivateInviteGuestLinks.AsNoTracking()
+            .Include(l => l.Rsvp)
+            .FirstOrDefaultAsync(l => l.Code == code && l.PrivateInviteId == row.Id, cancellationToken);
+        if (link is null) return NotFound();
+
+        return Ok(new PrivateInviteGuestInfoDto
+        {
+            MaxGuests = link.MaxGuests,
+            Response = link.Rsvp is null ? null : new PrivateInviteGuestAnswerDto
+            {
+                GuestName = link.Rsvp.GuestName,
+                Attending = link.Rsvp.Attending,
+                GuestCount = link.Rsvp.GuestCount,
+                Message = link.Rsvp.Message,
+            },
+        });
+    }
+
+    // 12 random letters and digits (62^12 combinations): a link cannot be guessed from another one.
+    private static string NewGuestCode()
+    {
+        const string alphabet = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        return string.Create(12, alphabet, static (span, chars) =>
+        {
+            for (var i = 0; i < span.Length; i++) span[i] = chars[RandomNumberGenerator.GetInt32(chars.Length)];
+        });
     }
 
     // GET /api/private-invites/{slug}/wishes (public): congratulation messages shown at the end of the invitation,

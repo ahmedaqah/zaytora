@@ -1995,6 +1995,40 @@ namespace Numinds.Api.Migrations
                     b.ToTable("PrivateInvites");
                 });
 
+            modelBuilder.Entity("Numinds.Api.Models.Entities.PrivateInviteGuestLink", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("MaxGuests")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<Guid>("PrivateInviteId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.HasIndex("PrivateInviteId");
+
+                    b.ToTable("PrivateInviteGuestLinks");
+                });
+
             modelBuilder.Entity("Numinds.Api.Models.Entities.PrivateInviteRsvp", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2010,6 +2044,9 @@ namespace Numinds.Api.Migrations
                     b.Property<int?>("GuestCount")
                         .HasColumnType("integer");
 
+                    b.Property<Guid?>("GuestLinkId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("GuestName")
                         .IsRequired()
                         .HasMaxLength(128)
@@ -2023,6 +2060,9 @@ namespace Numinds.Api.Migrations
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("GuestLinkId")
+                        .IsUnique();
 
                     b.HasIndex("PrivateInviteId");
 
@@ -2200,13 +2240,31 @@ namespace Numinds.Api.Migrations
                     b.Navigation("Owner");
                 });
 
+            modelBuilder.Entity("Numinds.Api.Models.Entities.PrivateInviteGuestLink", b =>
+                {
+                    b.HasOne("Numinds.Api.Models.Entities.PrivateInvite", "PrivateInvite")
+                        .WithMany("GuestLinks")
+                        .HasForeignKey("PrivateInviteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("PrivateInvite");
+                });
+
             modelBuilder.Entity("Numinds.Api.Models.Entities.PrivateInviteRsvp", b =>
                 {
+                    b.HasOne("Numinds.Api.Models.Entities.PrivateInviteGuestLink", "GuestLink")
+                        .WithOne("Rsvp")
+                        .HasForeignKey("Numinds.Api.Models.Entities.PrivateInviteRsvp", "GuestLinkId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
                     b.HasOne("Numinds.Api.Models.Entities.PrivateInvite", "PrivateInvite")
                         .WithMany("Rsvps")
                         .HasForeignKey("PrivateInviteId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("GuestLink");
 
                     b.Navigation("PrivateInvite");
                 });
@@ -2240,7 +2298,14 @@ namespace Numinds.Api.Migrations
 
             modelBuilder.Entity("Numinds.Api.Models.Entities.PrivateInvite", b =>
                 {
+                    b.Navigation("GuestLinks");
+
                     b.Navigation("Rsvps");
+                });
+
+            modelBuilder.Entity("Numinds.Api.Models.Entities.PrivateInviteGuestLink", b =>
+                {
+                    b.Navigation("Rsvp");
                 });
 
             modelBuilder.Entity("Numinds.Api.Models.Entities.Template", b =>

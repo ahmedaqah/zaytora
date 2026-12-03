@@ -12,4 +12,8 @@ public class PrivateInviteRsvp
     public int? GuestCount { get; set; }
     public string? Message { get; set; }
     public DateTime CreatedAt { get; set; }
+
+    // Set when the answer came through a personal link ("ضيوفي"); at most one answer per link.
+    public Guid? GuestLinkId { get; set; }
+    public PrivateInviteGuestLink? GuestLink { get; set; }
 }

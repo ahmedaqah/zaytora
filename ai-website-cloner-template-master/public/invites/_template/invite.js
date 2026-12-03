@@ -84,6 +84,19 @@
     custom: "'ZInvCustom','Katibeh','Amiri',serif"
   };
   var ROYAL = false;
+  /* personal link (?g=<code>): { code, maxGuests, response } from /invites/p/<slug>/guest/<code>, else null */
+  var GUEST = null;
+  function loadGuest(cb) {
+    var code = new URLSearchParams(location.search).get('g');
+    var m = /\/invites\/p\/([a-z0-9-]+)/.exec(location.pathname);
+    if (PREVIEW || !code || !m || !/^[A-Za-z0-9]{6,32}$/.test(code)) { cb(); return; }
+    var done = false, t = setTimeout(finish, 6000);
+    function finish() { if (done) return; done = true; clearTimeout(t); cb(); }
+    fetch('/invites/p/' + m[1] + '/guest/' + code, { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) { if (d && d.maxGuests > 0) GUEST = { code: code, maxGuests: Math.min(30, d.maxGuests), response: d.response || null }; finish(); })
+      .catch(finish);
+  }
   function fontOf(v) { if (/^cf:[\w-]+$/.test(v || '')) return "'ZF_" + v.slice(3) + "','Katibeh','Amiri',serif"; return FONTS[v] || FONTS.katibeh; }
   var CARD = {};
 
@@ -628,6 +641,13 @@
     opts = opts || {};
     teardown();
     var c = merge(DEF, raw || {});
+    if (GUEST) { /* personal link: answers stay on the site, the number of guests stops at the link's limit, the section is always on */
+      var gr = c.rsvp;
+      gr.enabled = true; gr.mode = 'site'; gr.showGuests = true; gr.hideName = false; gr.hideIntro = false; gr.maxGuests = GUEST.maxGuests;
+      var gnote = GUEST.maxGuests > 1 ? 'هذه الدعوة تتسع لـ ' + GUEST.maxGuests + ' أشخاص كحدٍّ أقصى.' : 'هذه الدعوة لشخص واحد.';
+      if (GUEST.response) gnote += ' سجّلنا ردّك سابقاً، ويمكنك تعديله هنا.';
+      gr.intro = gnote + (gr.intro ? '\n' + gr.intro : '');
+    }
     var H = c.hero, R = c.rsvp, M = c.media;
     var swans = c.layout.mode === 'swans';
     var royal = c.layout.mode === 'royal'; ROYAL = royal;
@@ -1137,10 +1157,19 @@
     var form = $('rsvp');
     if (form) {
       var R = c.rsvp, gw = $('guestsWrap');
+      if (GUEST && GUEST.response) { /* the guest comes back to the same link: show the earlier answer, ready to change */
+        var gp = GUEST.response;
+        if ($('name')) $('name').value = gp.guestName || '';
+        if (form.att) form.att.value = gp.attending === false ? 'no' : 'yes';
+        if (gp.attending === false && gw) gw.hidden = true;
+        if ($('guests') && gp.guestCount) $('guests').value = String(Math.min(gp.guestCount, GUEST.maxGuests));
+        if ($('msg')) $('msg').value = gp.message || '';
+      }
       /* rsvp.mode === 'site': send the answer to the site (same-origin proxy of the API) and thank the guest here */
       var submitSite = function (n, yes) {
         var btn = form.querySelector('button[type=submit]'), err = $('err'), noteEl = $('msg'), g = $('guests');
         var body = { guestName: n, attending: form.att ? yes : true, guestCount: yes ? (g ? parseInt(g.value, 10) || 1 : 1) : null, message: noteEl ? noteEl.value.trim() : '' };
+        if (GUEST) body.code = GUEST.code;
         if (btn) btn.disabled = true;
         var done = function () {
           var th = $('thanks'); th.textContent = '';
@@ -1241,7 +1270,7 @@
     if (window.__ZAYTORA_INVITE__ && window.__ZAYTORA_INVITE__.config) {
       /* skipCover: editor preview with the cover switched off (the server only sends it on a watermarked preview) */
       var base0 = window.__ZAYTORA_INVITE__.config, skip0 = window.__ZAYTORA_INVITE__.skipCover === true;
-      render(base0, skip0 ? { skipCover: true, noAutoMusic: true } : {});
+      loadGuest(function () { render(base0, skip0 ? { skipCover: true, noAutoMusic: true } : {}); });
       /* live editing: the customer editor sends the form values (same origin) and the page redraws at once, nothing is saved.
          Only on a watermarked page, i.e. an unpaid copy / template preview, never on a real invitation. */
       if (window.__ZAYTORA_INVITE__.watermark === true && window.parent !== window) {

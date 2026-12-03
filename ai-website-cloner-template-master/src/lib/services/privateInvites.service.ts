@@ -127,3 +127,32 @@ export function deletePrivateInviteRsvp(slug: string, responseId: string) {
 export function setPrivateInvitePaused(slug: string, paused: boolean) {
   return apiClient.post<{ paused: boolean }>(`/private-invites/${encodeURIComponent(slug)}/pause`, { paused });
 }
+
+// ---- Personal links ("ضيوفي"): a link with a highest number of guests, one answer per link ----
+export interface PrivateInviteGuestLinkDto {
+  id: string;
+  code: string;
+  maxGuests: number;
+  note?: string | null;
+  createdAt: string;
+  status: "pending" | "attending" | "declined";
+  guestName?: string | null;
+  guestCount?: number | null;
+  message?: string | null;
+  answeredAt?: string | null;
+}
+
+export function listPrivateInviteGuestLinks(slug: string) {
+  return apiClient.get<PrivateInviteGuestLinkDto[]>(`/private-invites/${encodeURIComponent(slug)}/guest-links`);
+}
+
+export function createPrivateInviteGuestLink(slug: string, maxGuests: number, note: string) {
+  return apiClient.post<PrivateInviteGuestLinkDto>(`/private-invites/${encodeURIComponent(slug)}/guest-links`, {
+    maxGuests,
+    note: note.trim() || null,
+  });
+}
+
+export function deletePrivateInviteGuestLink(slug: string, linkId: string) {
+  return apiClient.delete<void>(`/private-invites/${encodeURIComponent(slug)}/guest-links/${encodeURIComponent(linkId)}`);
+}

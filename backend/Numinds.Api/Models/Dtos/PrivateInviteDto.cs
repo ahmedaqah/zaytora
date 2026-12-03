@@ -64,6 +64,9 @@ public class PrivateInviteRsvpRequest
     public bool? Attending { get; set; }
     public int? GuestCount { get; set; }
     public string? Message { get; set; }
+
+    // The personal link the answer comes through (?g=<code>), if any; it caps the number of guests.
+    public string? Code { get; set; }
 }
 
 public class PrivateInviteRsvpDto
@@ -102,4 +105,43 @@ public class OwnedPrivateInviteDto
     public bool IsPaused { get; set; }
     public string PaymentStatus { get; set; } = "paid";
     public DateTime UpdatedAt { get; set; }
+}
+
+// POST /api/private-invites/{slug}/guest-links (owner): a new personal link with a highest number of guests.
+public class PrivateInviteGuestLinkCreateRequest
+{
+    public int MaxGuests { get; set; }
+    public string? Note { get; set; }
+}
+
+// One row of the owner's "ضيوفي" list.
+public class PrivateInviteGuestLinkDto
+{
+    public string Id { get; set; } = string.Empty;
+    public string Code { get; set; } = string.Empty;
+    public int MaxGuests { get; set; }
+    public string? Note { get; set; }
+    public DateTime CreatedAt { get; set; }
+
+    // "pending" (no answer yet), "attending" or "declined".
+    public string Status { get; set; } = "pending";
+    public string? GuestName { get; set; }
+    public int? GuestCount { get; set; }
+    public string? Message { get; set; }
+    public DateTime? AnsweredAt { get; set; }
+}
+
+// GET /api/private-invites/{slug}/guest/{code} (public, used by the invitation page): the cap and the guest's own earlier answer.
+public class PrivateInviteGuestInfoDto
+{
+    public int MaxGuests { get; set; }
+    public PrivateInviteGuestAnswerDto? Response { get; set; }
+}
+
+public class PrivateInviteGuestAnswerDto
+{
+    public string GuestName { get; set; } = string.Empty;
+    public bool? Attending { get; set; }
+    public int? GuestCount { get; set; }
+    public string? Message { get; set; }
 }

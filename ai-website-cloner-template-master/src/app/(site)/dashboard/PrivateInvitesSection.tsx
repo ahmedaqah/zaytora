@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { CheckIcon, CopyIcon, EyeIcon, HeartIcon, UserIcon } from "@/components/icons";
+import { GuestLinksModal } from "./GuestLinksModal";
 import {
   deletePrivateInviteRsvp,
   listMyPrivateInvites,
@@ -25,6 +26,7 @@ const COPY = {
     replies: "رد",
     whatsappMode: "تأكيد الحضور يصلك عبر واتساب",
     paused: "متوقفة مؤقتاً",
+    guests: "ضيوفي",
   },
   en: {
     title: "My private invitations",
@@ -38,6 +40,7 @@ const COPY = {
     replies: "replies",
     whatsappMode: "RSVPs reach you on WhatsApp",
     paused: "Paused",
+    guests: "My guests",
   },
 };
 
@@ -46,6 +49,7 @@ export function PrivateInvitesSection({ language }: { language: "ar" | "en" }) {
   const [rows, setRows] = useState<OwnedPrivateInviteDto[]>([]);
   const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
   const [openSlug, setOpenSlug] = useState<string | null>(null);
+  const [guestsRow, setGuestsRow] = useState<OwnedPrivateInviteDto | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -127,6 +131,16 @@ export function PrivateInvitesSection({ language }: { language: "ar" | "en" }) {
                 {copiedSlug === row.slug ? <CheckIcon className="size-4 text-gold" /> : <CopyIcon className="size-4" />}
                 {copiedSlug === row.slug ? t.copied : t.copy}
               </button>
+              {(row.paymentStatus ?? "paid") === "paid" && (
+                <button
+                  type="button"
+                  onClick={() => setGuestsRow(row)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-gold px-3 py-2 text-sm font-medium text-gold transition-colors hover:bg-gold/10"
+                >
+                  <UserIcon className="size-4" />
+                  {t.guests}
+                </button>
+              )}
               {row.siteRsvp && (
                 <button
                   type="button"
@@ -142,6 +156,12 @@ export function PrivateInvitesSection({ language }: { language: "ar" | "en" }) {
         );
       })}
 
+      <GuestLinksModal
+        slug={guestsRow?.slug ?? null}
+        inviteUrl={guestsRow?.url ?? ""}
+        language={language}
+        onClose={() => setGuestsRow(null)}
+      />
       <RsvpResponsesModal
         invitationId={openSlug}
         language={language}
