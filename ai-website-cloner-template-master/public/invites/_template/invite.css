@@ -484,6 +484,6 @@ html.pv{scrollbar-width:none}html.pv::-webkit-scrollbar{display:none}
 
 /* best men block (hero.witnesses): title in the middle, one name under the groom (right) and one under the bride (left) */
 .wit{display:flex;flex-direction:column;align-items:center;gap:1.2cqw;width:100%;margin:5cqw auto 0;text-align:center;color:var(--r-text,inherit)}
-.wit-t{margin:0;font-size:clamp(13px,3.6vw,17px);opacity:.85;line-height:1.5}
+.wit-t{margin:0;font-size:calc(clamp(13px,3.6vw,17px) * var(--wst,1));opacity:.85;line-height:1.5}
 .wit-r{display:flex;justify-content:center;gap:6vw;width:100%}
-.wit-n{flex:1 1 0;max-width:45%;min-height:1em;font-family:var(--f-n,inherit);font-size:clamp(16px,5vw,24px);line-height:1.5;color:var(--r-names,inherit);overflow-wrap:anywhere;text-wrap:balance}
+.wit-n{flex:1 1 0;max-width:45%;min-height:1em;font-family:var(--f-n,inherit);font-size:calc(clamp(16px,5vw,24px) * var(--wsn,1));line-height:1.5;color:var(--r-names,inherit);overflow-wrap:anywhere;text-wrap:balance}

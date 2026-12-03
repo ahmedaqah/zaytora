@@ -212,7 +212,7 @@
   /* the closing card's Latin names: "" = the design's own script font; otherwise a Latin font or one you uploaded */
   var CARD_FONT = 'closing.card.font';
   function fillFontSel(s, path) {
-    var card = path === CARD_FONT, free = /^closing\.card\.texts\.\d+\.font$/.test(path), cur = get(state.cfg, path) || (card || free ? '' : 'katibeh');
+    var card = path === CARD_FONT, free = /^closing\.card\.texts\.\d+\.font$/.test(path), cur = get(state.cfg, path) || (card || free ? '' : /\.witTitle$/.test(path) ? (get(state.cfg, 'royal.fonts.titles') || 'katibeh') : /\.witNames$/.test(path) ? (get(state.cfg, 'royal.fonts.names') || 'katibeh') : 'katibeh');
     var opts = free ? [['', 'الخط الافتراضي للبطاقة']].concat(fontOptions()) : card ? [['', 'الافتراضي (خط الكتابة اللاتيني الأصلي)'], ['cinzel', 'Cinzel (كلاسيكي)'], ['cormorant', 'Cormorant (أنيق)']].concat(fontOptions().filter(function (o) { return /^cf:/.test(o[0]); })) : fontOptions();
     s.innerHTML = ''; opts.forEach(function (o) { s.appendChild(el('option', { value: o[0], text: o[1] })); });
     if (!opts.some(function (o) { return o[0] === cur; }) && cur !== 'custom') { cur = card || free ? '' : 'katibeh'; set(state.cfg, path, cur); }
@@ -543,6 +543,12 @@
   }
   function royalPanels() {
     var R = state.cfg.royal, SWANS = state.cfg.layout.mode === 'swans'; fontSels = [];
+    /* the best men start from the same look as the titles / names: fill the new settings once so the controls show what is drawn */
+    R.fonts = R.fonts || {}; R.colors = R.colors || {}; R.scales = R.scales || {};
+    if (!R.fonts.witTitle) R.fonts.witTitle = R.fonts.titles || 'katibeh';
+    if (!R.fonts.witNames) R.fonts.witNames = R.fonts.names || 'katibeh';
+    if (!R.colors.witTitle) R.colors.witTitle = R.colors.text || '#4a3b30';
+    if (!R.colors.witNames) R.colors.witNames = R.colors.names || '#2a1d15';
     var fam = function (side, label) {
       return el('div', { class: 'item' }, [el('div', { class: 'h' }, [el('b', { text: label })]),
         el('div', { class: 'g2' }, [text('اللقب', 'royal.' + side + '.title'), text('اسم الأب / العائلة', 'royal.' + side + '.father')]),
@@ -567,10 +573,14 @@
       section('الوضع الملكي — الخطوط والألوان', [
         fontSel('خط الجملة العليا', 'royal.fonts.bismillah'), fontSel('خط نص الدعوة', 'royal.fonts.invite'), fontSel('خط النص الأوسط', 'royal.fonts.middle'),
         fontSel('خط الألقاب (السيد / نجله)', 'royal.fonts.titles'), fontSel('خط أسماء الآباء', 'royal.fonts.father'), fontSel('خط أسماء العروسين', 'royal.fonts.names'),
+        fontSel('خط عنوان الأشابين', 'royal.fonts.witTitle'), fontSel('خط أسماء الأشابين', 'royal.fonts.witNames'),
         fontPanel(),
+        scale('حجم عنوان الأشابين', 'royal.scales.witTitle', 0.5, 2.5, 0.05), scale('حجم أسماء الأشابين', 'royal.scales.witNames', 0.5, 2.5, 0.05),
+        slider('المسافة فوق الأشابين (تدفع ما بعدهم للأسفل)', R, 'witTop', -5, 30, 1, '', function () { schedule(); }),
         scale('حجم الجملة العليا', 'royal.scales.bismillah', 0.5, 1.8, 0.05), scale('حجم نص الدعوة', 'royal.scales.invite', 0.5, 1.8, 0.05), scale('حجم النص الأوسط', 'royal.scales.middle', 0.5, 1.8, 0.05),
         scale('حجم الألقاب وأسماء الآباء', 'royal.scales.family', 0.5, 1.8, 0.05), scale('حجم أسماء العروسين', 'royal.scales.names', 0.5, 1.8, 0.05),
-        el('div', { class: 'g2' }, [color('لون النصوص', 'royal.colors.text'), color('لون أسماء العروسين (أغمق)', 'royal.colors.names')])
+        el('div', { class: 'g2' }, [color('لون النصوص', 'royal.colors.text'), color('لون أسماء العروسين (أغمق)', 'royal.colors.names')]),
+        el('div', { class: 'g2' }, [color('لون عنوان الأشابين', 'royal.colors.witTitle'), color('لون أسماء الأشابين', 'royal.colors.witNames')])
       ]),
       section('الوضع الملكي — حركة الظهور', [
         sel('نوع الحركة', 'royal.anim.type', [['soft', 'ناعم (الأصلي)'], ['rise', 'صعود هادئ'], ['fade', 'ظهور تدريجي'], ['drop', 'نزول هادئ'], ['zoom', 'تقريب ناعم'], ['blur', 'من الضبابية إلى الوضوح'], ['slide', 'انزلاق الأعمدة من الجانبين']]),

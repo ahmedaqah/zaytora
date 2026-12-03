@@ -298,7 +298,7 @@
     if (R.bismillah) h += el('r-bis', nl(R.bismillah));
     if (R.invite) h += el('r-inv', nl(R.invite));
     h += fam();
-    h += witHtml(H.witnesses, i++);
+    h += witHtml(H.witnesses, i++, '', undefined, witX(R, function (k) { return ff(k); }, hex2rgb(CO.text) ? CO.text : '#4a3b30', hex2rgb(CO.names) ? CO.names : '#2a1d15'));
     if (R.showDate !== false && dateText) h += el('r-date', esc(dateText)).replace('<p class=', '<p' + (c.hero && c.hero.dateDir === 'ltr' ? ' dir="ltr"' : '') + ' class=').replace('style="', 'style="' + (c.hero && c.hero.dateDir === 'ltr' ? 'unicode-bidi:isolate;direction:ltr;' : ''));
     return h + '</div></section>';
   }
@@ -445,13 +445,26 @@
   function swPad(n) { return 'calc(' + (Math.round(n * 100) / 100) + ' * min(1svw, 5.2px))'; }
   /* the best men under the couple's names: a small title in the middle, then one name under the groom (right) and one under the
      bride (left). Off unless hero.witnesses.enabled is true; with both names empty nothing is drawn. */
-  function witHtml(W, idx, style, cls) {
+  /* royal / swans: the best men have their own font, size and colour for the title and for the two names, plus a gap above.
+     X = { t: title style, n: names style, vars: '--wst:..;--wsn:..', top: extra gap in cqw }; the block sits in the flow, so a
+     larger size pushes what follows down (the paper grows) and nothing that is placed from the top of the page moves. */
+  function witX(R, ffFn, tc0, nc0) {
+    var F = R.fonts || {}, SC = R.scales || {}, CO = R.colors || {};
+    return {
+      t: 'font-family:' + ffFn(F.witTitle ? 'witTitle' : 'titles', 'katibeh') + ';color:' + (hex2rgb(CO.witTitle) ? CO.witTitle : tc0),
+      n: 'font-family:' + ffFn(F.witNames ? 'witNames' : 'names', 'katibeh') + ';color:' + (hex2rgb(CO.witNames) ? CO.witNames : nc0),
+      vars: '--wst:' + num(SC.witTitle, 1, 0.5, 2.5) + ';--wsn:' + num(SC.witNames, 1, 0.5, 2.5),
+      top: num(R.witTop, 0, -5, 30)
+    };
+  }
+  function witHtml(W, idx, style, cls, X) {
     if (!W || W.enabled !== true) return '';
     var a = String(W.name1 || '').trim(), b = String(W.name2 || '').trim();
     if (!a && !b) return '';
     var t = String(W.title === undefined || W.title === null ? '' : W.title).trim();
-    return '<div class="wit ' + (cls === undefined ? 'r-el' : cls) + '" style="--i:' + idx + (style ? ';' + style : '') + '">' + (t ? '<p class="wit-t">' + esc(t) + '</p>' : '') +
-      '<div class="wit-r"><span class="wit-n">' + esc(a) + '</span><span class="wit-n">' + esc(b) + '</span></div></div>';
+    return '<div class="wit ' + (cls === undefined ? 'r-el' : cls) + '" style="--i:' + idx + (style ? ';' + style : '') + (X ? ';' + X.vars + ';margin-top:calc(5cqw + ' + X.top + 'cqw)' : '') + '">' +
+      (t ? '<p class="wit-t"' + (X ? ' style="' + X.t + '"' : '') + '>' + esc(t) + '</p>' : '') +
+      '<div class="wit-r"><span class="wit-n"' + (X ? ' style="' + X.n + '"' : '') + '>' + esc(a) + '</span><span class="wit-n"' + (X ? ' style="' + X.n + '"' : '') + '>' + esc(b) + '</span></div></div>';
   }
   function swPx(n, d) { return (Math.round(n * 100) / 100) + (d || 'cqw'); }
   function swPiece(useImg, t, def, file, imgSt, txtSt, font) {
@@ -494,7 +507,7 @@
         (d.extra ? '<div class="r-x" style="margin-top:1cqw">' + nl(d.extra) + '</div>' : '') + '</div>';
     }).join('');
     h += '<div class="r-cols2 a" style="--i:4;gap:2cqw">' + cols2 + '</div>';
-    h += witHtml(H.witnesses, 4, 'font-family:' + ff('names', 'katibeh') + ';color:' + txt, 'a');
+    h += witHtml(H.witnesses, 4, '', 'a', witX(R, ff, txt, nmc));
     if (R.showDate !== false && (dateText || R.day)) {
       h += '<div class="r-date2 a" style="--i:5;margin-top:6cqw">' + (R.day ? '<div class="r-day"' + dayStyle(R) + '>' + esc(R.day) + '</div>' : '') + '<div class="r-dt"' + (c.hero.dateDir === 'ltr' ? ' dir="ltr"' : '') + ' style="font-size:' + swPx(9) + (c.hero.dateDir === 'ltr' ? ';unicode-bidi:isolate;direction:ltr' : '') + '">' + esc(dateText) + '</div></div>';
     }
