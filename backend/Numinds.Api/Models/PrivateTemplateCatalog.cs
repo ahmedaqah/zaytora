@@ -5,7 +5,7 @@ namespace Numinds.Api.Models;
 
 // How an invitation is drawn: its look (layout.mode: classic, ivory, royal, swans) and whether its closing card is on
 // (closing.card.enabled), which decides what the closing section shows in the royal and swans looks.
-public sealed record PrivateTemplateLook(string Mode, bool CardEnabled);
+public sealed record PrivateTemplateLook(string Mode, bool CardEnabled, bool WitnessesOn = false);
 
 // One config path a customer may be allowed to change in their copy of a private-invitation template.
 // Group is a heading key for the form; Modes lists the looks that actually draw this field, "all", or one of two
@@ -20,6 +20,7 @@ public sealed record PrivateTemplateField(string Path, string Label, string Type
     {
         "all" => true,
         "closingText" => look.Mode is "classic" or "ivory" || (look.Mode == "royal" && !look.CardEnabled),
+        "witnesses" => look.WitnessesOn,
         "closingCard" => look.Mode is "royal" or "swans" && look.CardEnabled,
         _ => Modes.Split(',').Contains(look.Mode),
     };
@@ -48,6 +49,10 @@ public static partial class PrivateTemplateCatalog
         new("hero.eyebrow", "السطر اللاتيني أعلى الأسماء", "text", "main", "classic"),
         new("hero.name1", "الاسم الأول", "text", "main", "classic,ivory"),
         new("hero.name2", "الاسم الثاني", "text", "main", "classic,ivory"),
+        // shown only when the template's author switched "الأشابين" on in the builder
+        new("hero.witnesses.title", "عنوان الأشابين", "text", "main", "witnesses"),
+        new("hero.witnesses.name1", "اسم أشبين العريس", "text", "main", "witnesses"),
+        new("hero.witnesses.name2", "اسم أشبينة العروس", "text", "main", "witnesses"),
         new("hero.occasion", "المناسبة (مثل: حفل زفاف)", "text", "main", "classic,ivory"),
         new("hero.dateText", "نص التاريخ الظاهر", "text", "main", "all"),
         new("hero.quote", "العبارة الرئيسية", "textarea", "main", "classic"),
@@ -100,7 +105,8 @@ public static partial class PrivateTemplateCatalog
             var root = JsonNode.Parse(configJson);
             var mode = Read(root, "layout.mode");
             var cardOn = root?["closing"]?["card"]?["enabled"]?.GetValue<bool>() ?? false;
-            return new PrivateTemplateLook(mode is not null && KnownModes.Contains(mode) ? mode : DefaultMode, cardOn);
+            var witnessesOn = root?["hero"]?["witnesses"]?["enabled"]?.GetValue<bool>() ?? false;
+            return new PrivateTemplateLook(mode is not null && KnownModes.Contains(mode) ? mode : DefaultMode, cardOn, witnessesOn);
         }
         catch (Exception e) when (e is System.Text.Json.JsonException or InvalidOperationException or FormatException)
         {

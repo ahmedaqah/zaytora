@@ -667,9 +667,13 @@
     ], true));
 
     /* 2 hero */
+    if (!get(state.cfg, 'hero.witnesses') || typeof state.cfg.hero.witnesses !== 'object') set(state.cfg, 'hero.witnesses', { enabled: false, title: 'الأشابين', name1: '', name2: '' });
+    else if (state.cfg.hero.witnesses.title === undefined) state.cfg.hero.witnesses.title = 'الأشابين';
     F.appendChild(section('2) الأسماء والنصوص الرئيسية', [
       text('البسملة', 'hero.bismillah'), text('سطر لاتيني صغير', 'hero.eyebrow', 'مثال: WEDDING INVITATION'),
       el('div', { class: 'g3' }, [text('الاسم الأول', 'hero.name1'), text('الفاصل', 'hero.connector'), text('الاسم الثاني', 'hero.name2')]),
+      check('إظهار الأشابين تحت اسمي العروسين', 'hero.witnesses.enabled'),
+      el('div', { class: 'g3' }, [text('اسم أشبين العريس (يمين)', 'hero.witnesses.name1'), text('العنوان في الوسط', 'hero.witnesses.title', 'الافتراضي: الأشابين. اتركه فارغاً لإخفائه'), text('اسم أشبينة العروس (يسار)', 'hero.witnesses.name2')]),
       text('المناسبة', 'hero.occasion', 'مثال: حفل زفاف / حفل خطوبة / مولود جديد'),
       text('نص التاريخ', 'hero.dateText', 'فارغ = يُبنى تلقائياً من التاريخ (20 · 05 · 2027)'),
       sel('اتجاه كتابة التاريخ في البطاقة الأولى', 'hero.dateDir', [['', 'كما هو (الافتراضي)'], ['ltr', 'من اليسار إلى اليمين']]),

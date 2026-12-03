@@ -22,7 +22,8 @@
     ui: { coverHint: 'اضغط لفتح الدعوة', scrollHint: 'اسحب للأسفل', musicLabel: 'تشغيل أو إيقاف الموسيقى', ctaText: 'أعجبتك الدعوة؟ اصنع دعوتك الرقمية' },
     hero: {
       bismillah: '', eyebrow: '', name1: '', name2: '', connector: '&', occasion: '',
-      dateText: '', dateDir: '', quote: '', verse: '', intro: ''
+      dateText: '', dateDir: '', quote: '', verse: '', intro: '',
+      witnesses: { enabled: false, title: 'الأشابين', name1: '', name2: '' }
     },
     event: { start: '', end: '', utcOffset: '+00:00' },
     countdown: { enabled: true, title: 'يبدأ الاحتفال بعد', labels: ['يوم', 'ساعة', 'دقيقة', 'ثانية'], style: 'classic', order: 'rtl', labelsLang: 'ar' },
@@ -284,6 +285,7 @@
     if (R.bismillah) h += el('r-bis', nl(R.bismillah));
     if (R.invite) h += el('r-inv', nl(R.invite));
     h += fam();
+    h += witHtml(H.witnesses, i++);
     if (R.showDate !== false && dateText) h += el('r-date', esc(dateText)).replace('<p class=', '<p' + (c.hero && c.hero.dateDir === 'ltr' ? ' dir="ltr"' : '') + ' class=').replace('style="', 'style="' + (c.hero && c.hero.dateDir === 'ltr' ? 'unicode-bidi:isolate;direction:ltr;' : ''));
     return h + '</div></section>';
   }
@@ -428,6 +430,16 @@
   /* inner padding of a custom paper. It is applied on the paper itself, so "cqw" would resolve against the page instead of the paper (= the whole screen width)
      and squeeze the content on wide screens. Same value as before up to 520px wide screens (phones unchanged), capped at the real paper width above that. */
   function swPad(n) { return 'calc(' + (Math.round(n * 100) / 100) + ' * min(1svw, 5.2px))'; }
+  /* the best men under the couple's names: a small title in the middle, then one name under the groom (right) and one under the
+     bride (left). Off unless hero.witnesses.enabled is true; with both names empty nothing is drawn. */
+  function witHtml(W, idx, style, cls) {
+    if (!W || W.enabled !== true) return '';
+    var a = String(W.name1 || '').trim(), b = String(W.name2 || '').trim();
+    if (!a && !b) return '';
+    var t = String(W.title === undefined || W.title === null ? '' : W.title).trim();
+    return '<div class="wit ' + (cls === undefined ? 'r-el' : cls) + '" style="--i:' + idx + (style ? ';' + style : '') + '">' + (t ? '<p class="wit-t">' + esc(t) + '</p>' : '') +
+      '<div class="wit-r"><span class="wit-n">' + esc(a) + '</span><span class="wit-n">' + esc(b) + '</span></div></div>';
+  }
   function swPx(n, d) { return (Math.round(n * 100) / 100) + (d || 'cqw'); }
   function swPiece(useImg, t, def, file, imgSt, txtSt, font) {
     t = String(t == null ? '' : t).trim(); if (!t) return '';
@@ -469,6 +481,7 @@
         (d.extra ? '<div class="r-x" style="margin-top:1cqw">' + nl(d.extra) + '</div>' : '') + '</div>';
     }).join('');
     h += '<div class="r-cols2 a" style="--i:4;gap:2cqw">' + cols2 + '</div>';
+    h += witHtml(H.witnesses, 4, 'font-family:' + ff('names', 'katibeh') + ';color:' + txt, 'a');
     if (R.showDate !== false && (dateText || R.day)) {
       h += '<div class="r-date2 a" style="--i:5;margin-top:6cqw">' + (R.day ? '<div class="r-day"' + dayStyle(R) + '>' + esc(R.day) + '</div>' : '') + '<div class="r-dt"' + (c.hero.dateDir === 'ltr' ? ' dir="ltr"' : '') + ' style="font-size:' + swPx(9) + (c.hero.dateDir === 'ltr' ? ';unicode-bidi:isolate;direction:ltr' : '') + '">' + esc(dateText) + '</div></div>';
     }
@@ -705,6 +718,7 @@
       (H.bismillah ? hel('bismillah', esc(H.bismillah)) : '') +
       (H.intro ? hel('ivtop', nl(H.intro)) : '') +
       hel('names', '<span>' + esc(H.name1) + '</span>' + (H.name2 ? '<span class="amp">' + esc(H.connector) + '</span><span>' + esc(H.name2) + '</span>' : ''), 'h1') +
+      witHtml(H.witnesses, hi++) +
       (H.occasion ? hel('kind', esc(H.occasion)) : '') +
       '<div class="ivdate r-el" style="--i:' + (hi++) + '">' + (IV.dateLead ? '<p class="t1">' + esc(IV.dateLead) + '</p>' : '') + (IV.weekday ? '<p class="t2">' + esc(IV.weekday) + '</p>' : '') +
       (dateText ? '<p class="t3"' + dateDir(c) + '>' + esc(dateText) + '</p>' : '') + '</div></section>';
@@ -718,6 +732,7 @@
     if (H.eyebrow) h += '<p class="latin">' + esc(H.eyebrow) + '</p>';
     h += '<h1 class="names"><span>' + esc(H.name1) + '</span>' +
       (H.name2 ? '<span class="amp">' + esc(H.connector) + '</span><span>' + esc(H.name2) + '</span>' : '') + '</h1>';
+    h += witHtml(H.witnesses, 0, '', '');
     if (H.occasion) h += '<p class="kind">' + esc(H.occasion) + '</p>';
     if (dateText) h += '<p class="date"' + dateDir(c) + '>' + esc(dateText) + '</p>';
     if (H.quote || H.verse) h += '<p class="quote poem">' + nl(H.quote) + (H.verse ? '<small>' + esc(H.verse) + '</small>' : '') + '</p>';
