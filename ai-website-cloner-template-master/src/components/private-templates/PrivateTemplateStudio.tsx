@@ -78,6 +78,13 @@ const COPY = {
     restart: "ابدأ من جديد",
     restartConfirm: "سيتم إنشاء نسخة جديدة من القالب بدون تعديلاتك الحالية. هل تريد المتابعة؟",
     fontOn: "مفعّل",
+    tabStyle: "الخط واللون",
+    tabSections: "الأقسام",
+    tabMore: "المزيد",
+    editText: "تعديل النص",
+    done: "تم",
+    openPanel: "أدوات التعديل",
+    closePanel: "إغلاق",
   },
   en: {
     pickTitle: "Choose an invitation template",
@@ -132,6 +139,13 @@ const COPY = {
     restart: "Start over",
     restartConfirm: "A fresh copy of the template will be created without your current edits. Continue?",
     fontOn: "On",
+    tabStyle: "Font & colour",
+    tabSections: "Sections",
+    tabMore: "More",
+    editText: "Edit text",
+    done: "Done",
+    openPanel: "Edit tools",
+    closePanel: "Close",
   },
 };
 
@@ -415,6 +429,14 @@ function CopyEditor({
   const [copied, setCopied] = useState(false);
   const [advanced, setAdvanced] = useState(false);
   const [sel, setSel] = useState<EditSel>(null);
+  // Phones: the tools live in a sheet opened from a floating button, and a tap on a text opens a small input sheet.
+  const [isMobile, setIsMobile] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [tab, setTab] = useState<"style" | "sections" | "more">("style");
+  const [textEdit, setTextEdit] = useState<{ path: string; multi: boolean } | null>(null);
+  const [kbOffset, setKbOffset] = useState(0);
+  const [fabPos, setFabPos] = useState<{ x: number; y: number } | null>(null);
+  const fabDrag = useRef<{ dx: number; dy: number; sx: number; sy: number; moved: boolean } | null>(null);
   const [frameKey, setFrameKey] = useState(0);
   const [imageBusy, setImageBusy] = useState(false);
   // Preview with the opening cover or straight on the content. Off by default: while editing, the cover would
@@ -427,6 +449,31 @@ function CopyEditor({
   const valuesRef = useRef<Record<string, string>>({});
   // Text typed inside the preview is already on screen there, so it is not echoed back (that would redraw the page under the caret).
   const skipEcho = useRef(false);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 1023px)");
+    const apply = () => setIsMobile(mq.matches);
+    apply();
+    mq.addEventListener("change", apply);
+    return () => mq.removeEventListener("change", apply);
+  }, []);
+
+  // Keeps the input sheet above the on-screen keyboard.
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv || !textEdit) {
+      setKbOffset(0);
+      return;
+    }
+    const update = () => setKbOffset(Math.max(0, window.innerHeight - vv.height - vv.offsetTop));
+    update();
+    vv.addEventListener("resize", update);
+    vv.addEventListener("scroll", update);
+    return () => {
+      vv.removeEventListener("resize", update);
+      vv.removeEventListener("scroll", update);
+    };
+  }, [textEdit]);
 
   const refreshPreview = useCallback(async () => {
     try {
@@ -454,9 +501,21 @@ function CopyEditor({
       if (!d || typeof d.type !== "string") return;
       if (d.type === "zaytora-live-ready") {
         liveReady.current = true;
+        frameRef.current?.contentWindow?.postMessage(
+          { type: "zaytora-edit-setup", allowed: Object.keys(valuesRef.current) },
+          window.location.origin
+        );
         sendLive(valuesRef.current);
       } else if (d.type === "zaytora-edit-focus") {
         setSel(d.path ? { path: d.path, font: d.font ?? "", color: d.color ?? "" } : null);
+        if (d.path && (e.data as { ask?: boolean }).ask) {
+          // a tap on a phone: edit in the sheet; seed the value from the page when the form has none
+          const path = d.path;
+          const shown = typeof d.value === "string" ? d.value : "";
+          if (!(path in valuesRef.current)) valuesRef.current = { ...valuesRef.current, [path]: shown };
+          setTextEdit({ path, multi: (e.data as { multi?: boolean }).multi === true });
+          setSheetOpen(false);
+        }
       } else if (d.type === "zaytora-edit-input" && d.path && typeof d.value === "string") {
         valuesRef.current = { ...valuesRef.current, [d.path]: d.value };
         setDirty(true);
@@ -599,200 +658,366 @@ function CopyEditor({
   const selFont = sel && sel.font && fieldPaths.has(sel.font) ? sel.font : null;
   const selColor = sel && sel.color && fieldPaths.has(sel.color) ? sel.color : null;
   const hex = (v: string | undefined) => (v && /^#[0-9a-fA-F]{6}$/.test(v) ? v : "#4a3b30");
-  const frameClass = "mx-auto block h-[78vh] min-h-[560px] w-full max-w-[480px] rounded-2xl border border-border bg-card";
+  const frameClass = isMobile
+    ? "mx-auto block h-[calc(100dvh-11rem)] min-h-[420px] w-full rounded-2xl border border-border bg-card"
+    : "mx-auto block h-[78vh] min-h-[560px] w-full max-w-[480px] rounded-2xl border border-border bg-card";
+
+  const styleControls =
+    sel && (selFont || selColor) ? (
+      <div className="space-y-3">
+        {selFont && (
+          <label className="block space-y-1.5">
+            <span className="text-xs font-medium text-muted-foreground">{t.fontLabel}</span>
+            <select
+              value={values[selFont] ?? ""}
+              onChange={(e) => setValue(selFont, e.target.value)}
+              className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground outline-none focus:border-[#C8A24A]"
+            >
+              {!copy.fontOptions.some((o) => o.value === (values[selFont] ?? "")) && (
+                <option value={values[selFont] ?? ""}>{t.fontCurrent}</option>
+              )}
+              {copy.fontOptions.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {selColor && (
+          <label className="flex items-center justify-between gap-3">
+            <span className="text-xs font-medium text-muted-foreground">{t.colorLabel}</span>
+            <input
+              type="color"
+              value={hex(values[selColor])}
+              onChange={(e) => setValue(selColor, e.target.value)}
+              className="h-9 w-16 cursor-pointer rounded-lg border border-border bg-background"
+            />
+          </label>
+        )}
+      </div>
+    ) : (
+      <p className="text-xs text-muted-foreground">{sel ? t.styleNone : t.styleHint}</p>
+    );
+
+  const stylePanel = (
+    <div className="space-y-3 rounded-2xl border border-border bg-card p-4">
+      <h3 className="text-sm font-semibold text-foreground">{t.styleTitle}</h3>
+      {styleControls}
+    </div>
+  );
+
+  const sectionsPanel =
+    toggles.length > 0 ? (
+      <div className="space-y-3 rounded-2xl border border-border bg-card p-4">
+        <h3 className="text-sm font-semibold text-foreground">{t.sectionsTitle}</h3>
+        <p className="text-xs text-muted-foreground">{t.sectionsHint}</p>
+        {toggles.map((f) => (
+          <div key={f.path} className="flex items-center justify-between gap-3">
+            <span className="text-sm text-foreground">{f.label}</span>
+            <Switch
+              on={(values[f.path] ?? "true") !== "false"}
+              label={f.label}
+              onClick={() => setValue(f.path, (values[f.path] ?? "true") === "false" ? "true" : "false")}
+            />
+          </div>
+        ))}
+      </div>
+    ) : (
+      <p className="text-xs text-muted-foreground">{t.styleNone}</p>
+    );
+
+  const savePanel = (
+    <div className="space-y-3 rounded-2xl border border-border bg-card p-4">
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-sm font-semibold text-foreground">{t.coverSwitch}</span>
+        <Switch on={withCover} label={t.coverSwitch} onClick={() => setWithCover((v) => !v)} />
+      </div>
+      <button
+        type="button"
+        disabled={saving}
+        onClick={() => void save()}
+        className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#C8A24A] px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
+      >
+        {saving ? t.saving : t.save}
+        {saved && !saving && <CheckIcon className="size-4" />}
+      </button>
+      {dirty && !saving && <p className="text-xs text-amber-700">{t.unsaved}</p>}
+    </div>
+  );
+
+  const advancedPanel = (
+    <div className="rounded-2xl border border-border bg-card p-4">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <h3 className="text-sm font-semibold text-foreground">{t.advancedTitle}</h3>
+          <p className="text-xs text-muted-foreground">{t.advancedHint}</p>
+        </div>
+        <Switch on={advanced} label={t.advancedTitle} onClick={() => setAdvanced((v) => !v)} />
+      </div>
+      {advanced && (
+        <div className="mt-4 space-y-4 border-t border-border pt-4">
+          {copy.fields.map((field, index) => (
+            <div key={field.path} className="space-y-1.5">
+              {(index === 0 || copy.fields[index - 1].group !== field.group) && (
+                <p className="pt-2 text-xs font-semibold text-foreground">{field.groupLabel}</p>
+              )}
+              <label className="block space-y-1.5">
+                <span className="text-xs font-medium text-muted-foreground">{field.label}</span>
+                <FieldInput
+                  field={field}
+                  value={values[field.path] ?? ""}
+                  onChange={(v) => setValue(field.path, v)}
+                  fontOptions={copy.fontOptions}
+                  t={t}
+                />
+              </label>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+
+  const payPanel = paid ? (
+    <div className="space-y-3 rounded-2xl border border-[#C8A24A]/50 bg-card p-4">
+      <h3 className="text-sm font-semibold text-foreground">{t.paidTitle}</h3>
+      <p className="text-xs text-muted-foreground">{t.paidHint}</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <code dir="ltr" className="min-w-0 flex-1 truncate rounded-lg bg-background px-3 py-2 text-xs">
+          {finalUrl}
+        </code>
+        <button
+          type="button"
+          onClick={() => void copyLink(finalUrl)}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-border px-3 py-1.5 text-sm hover:border-[#C8A24A]"
+        >
+          {copied ? <CheckIcon className="size-4" /> : <CopyIcon className="size-4" />}
+          {copied ? t.copied : t.copy}
+        </button>
+        <a
+          href={finalUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center gap-1.5 rounded-xl border border-border px-3 py-1.5 text-sm hover:border-[#C8A24A]"
+        >
+          <EyeIcon className="size-4" />
+          {t.openPreview}
+        </a>
+      </div>
+    </div>
+  ) : (
+    <div className="space-y-3 rounded-2xl border border-border bg-card p-4">
+      <h3 className="text-sm font-semibold text-foreground">{t.paymentTitle}</h3>
+      <p className="text-xs text-muted-foreground">{t.paymentSoon}</p>
+      {isAdmin && (
+        <button
+          type="button"
+          onClick={() => void simulate()}
+          className="rounded-xl border border-dashed border-[#C8A24A] px-4 py-2 text-sm font-medium text-[#A68832] hover:bg-[#C8A24A]/10"
+        >
+          {t.simulate}
+        </button>
+      )}
+    </div>
+  );
+
+  const previewFrame = paid ? (
+    <iframe key={frameKey} ref={frameRef} title={t.previewTitle} src={`${finalUrl}?edit=1&v=${frameKey}`} className={frameClass} />
+  ) : editUrl ? (
+    <iframe key={frameKey} ref={frameRef} title={t.previewTitle} src={editUrl} className={frameClass} />
+  ) : (
+    <div className={`${frameClass} flex items-center justify-center text-xs text-muted-foreground`}>{t.previewLoading}</div>
+  );
+
+  // Floating button: a tap opens / closes the tools sheet; it can also be dragged out of the way.
+  function fabDown(e: React.PointerEvent<HTMLButtonElement>) {
+    const r = e.currentTarget.getBoundingClientRect();
+    fabDrag.current = { dx: e.clientX - r.left, dy: e.clientY - r.top, sx: e.clientX, sy: e.clientY, moved: false };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  }
+  function fabMove(e: React.PointerEvent<HTMLButtonElement>) {
+    const d = fabDrag.current;
+    if (!d) return;
+    if (!d.moved && Math.abs(e.clientX - d.sx) + Math.abs(e.clientY - d.sy) < 8) return;
+    d.moved = true;
+    setFabPos({
+      x: Math.min(Math.max(0, e.clientX - d.dx), window.innerWidth - 56),
+      y: Math.min(Math.max(0, e.clientY - d.dy), window.innerHeight - 56),
+    });
+  }
+  function fabUp() {
+    const d = fabDrag.current;
+    fabDrag.current = null;
+    if (d && !d.moved) setSheetOpen((v) => !v);
+  }
+
+  const topBar = (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <button type="button" onClick={onBack} className="text-sm text-muted-foreground hover:text-foreground">
+        ← {t.back}
+      </button>
+      <div className="flex flex-wrap items-center gap-2">
+        {isMobile && (
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => void save()}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#C8A24A] px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60"
+          >
+            {saving ? t.saving : t.save}
+            {saved && !saving && <CheckIcon className="size-3.5" />}
+            {dirty && !saving && <span className="size-2 rounded-full bg-white" />}
+          </button>
+        )}
+        {!paid && copy.sourceTemplateSlug && !isMobile && (
+          <button
+            type="button"
+            onClick={() => void restart()}
+            className="rounded-xl border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground hover:border-[#C8A24A] hover:text-foreground"
+          >
+            {t.restart}
+          </button>
+        )}
+        <span className="rounded-full border border-border px-3 py-1 text-xs text-muted-foreground">
+          {statusLabel(copy.paymentStatus, t)}
+        </span>
+      </div>
+    </div>
+  );
+
+  const hiddenInput = <input ref={imageRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={onImageFile} />;
+
+  if (isMobile) {
+    const tabs: { key: "style" | "sections" | "more"; label: string }[] = [
+      { key: "style", label: t.tabStyle },
+      { key: "sections", label: t.tabSections },
+      { key: "more", label: t.tabMore },
+    ];
+    const editingField = textEdit ? copy.fields.find((f) => f.path === textEdit.path) : null;
+    return (
+      <div className="space-y-3">
+        {topBar}
+        {error && <p className="rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
+        {hiddenInput}
+        {!paid && <p className="text-xs text-muted-foreground">{t.previewNote}</p>}
+        {previewFrame}
+        {imageBusy && <p className="text-center text-xs text-muted-foreground">{t.uploading}</p>}
+
+        {sheetOpen && (
+          <div className="fixed inset-x-0 bottom-0 z-[60] max-h-[62vh] overflow-y-auto rounded-t-3xl border border-border bg-background p-4 shadow-2xl">
+            <div className="mb-3 flex gap-2">
+              {tabs.map((x) => (
+                <button
+                  key={x.key}
+                  type="button"
+                  onClick={() => setTab(x.key)}
+                  className={`flex-1 rounded-xl px-3 py-2 text-xs font-semibold ${tab === x.key ? "bg-[#C8A24A] text-white" : "border border-border text-foreground"}`}
+                >
+                  {x.label}
+                </button>
+              ))}
+            </div>
+            <div className="space-y-4 pb-16">
+              {tab === "style" && stylePanel}
+              {tab === "sections" && sectionsPanel}
+              {tab === "more" && (
+                <>
+                  {savePanel}
+                  {advancedPanel}
+                  {!paid && copy.sourceTemplateSlug && (
+                    <button
+                      type="button"
+                      onClick={() => void restart()}
+                      className="w-full rounded-xl border border-border px-3 py-2 text-sm text-muted-foreground"
+                    >
+                      {t.restart}
+                    </button>
+                  )}
+                  {payPanel}
+                </>
+              )}
+            </div>
+          </div>
+        )}
+
+        {textEdit && (
+          <div
+            className="fixed inset-x-0 z-[70] space-y-3 rounded-t-3xl border border-border bg-background p-4 shadow-2xl"
+            style={{ bottom: kbOffset }}
+          >
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-sm font-semibold text-foreground">{editingField?.label ?? t.editText}</span>
+              <button
+                type="button"
+                onClick={() => setTextEdit(null)}
+                className="rounded-xl bg-[#C8A24A] px-4 py-1.5 text-xs font-semibold text-white"
+              >
+                {t.done}
+              </button>
+            </div>
+            {textEdit.multi ? (
+              <textarea
+                autoFocus
+                rows={4}
+                value={values[textEdit.path] ?? ""}
+                onChange={(e) => setValue(textEdit.path, e.target.value)}
+                className="w-full rounded-xl border border-border bg-background px-3 py-2 text-base text-foreground outline-none focus:border-[#C8A24A]"
+              />
+            ) : (
+              <input
+                autoFocus
+                type="text"
+                value={values[textEdit.path] ?? ""}
+                onChange={(e) => setValue(textEdit.path, e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") setTextEdit(null);
+                }}
+                className="w-full rounded-xl border border-border bg-background px-3 py-2 text-base text-foreground outline-none focus:border-[#C8A24A]"
+              />
+            )}
+            {(selFont || selColor) && styleControls}
+          </div>
+        )}
+
+        {!textEdit && (
+          <button
+            type="button"
+            aria-label={sheetOpen ? t.closePanel : t.openPanel}
+            onPointerDown={fabDown}
+            onPointerMove={fabMove}
+            onPointerUp={fabUp}
+            style={fabPos ? { left: fabPos.x, top: fabPos.y, touchAction: "none" } : { touchAction: "none" }}
+            className={`fixed z-[80] flex size-14 items-center justify-center rounded-full bg-[#C8A24A] text-xl font-bold text-white shadow-xl ${fabPos ? "" : "bottom-4 end-4"}`}
+          >
+            {sheetOpen ? "×" : "✎"}
+            {dirty && !sheetOpen && <span className="absolute end-1 top-1 size-3 rounded-full border-2 border-white bg-red-500" />}
+          </button>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <button type="button" onClick={onBack} className="text-sm text-muted-foreground hover:text-foreground">
-          ← {t.back}
-        </button>
-        <div className="flex flex-wrap items-center gap-2">
-          {!paid && copy.sourceTemplateSlug && (
-            <button
-              type="button"
-              onClick={() => void restart()}
-              className="rounded-xl border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground hover:border-[#C8A24A] hover:text-foreground"
-            >
-              {t.restart}
-            </button>
-          )}
-          <span className="rounded-full border border-border px-3 py-1 text-xs text-muted-foreground">
-            {statusLabel(copy.paymentStatus, t)}
-          </span>
-        </div>
-      </div>
+      {topBar}
       {error && <p className="rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
-      <input ref={imageRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={onImageFile} />
+      {hiddenInput}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)]">
         <div className="space-y-2">
           <p className="rounded-xl bg-[#C8A24A]/10 px-3 py-2 text-xs text-foreground">{t.clickHint}</p>
           {!paid && <p className="text-xs text-muted-foreground">{t.previewNote}</p>}
-          {paid ? (
-            <iframe
-              key={frameKey}
-              ref={frameRef}
-              title={t.previewTitle}
-              src={`${finalUrl}?edit=1&v=${frameKey}`}
-              className={frameClass}
-            />
-          ) : editUrl ? (
-            <iframe key={frameKey} ref={frameRef} title={t.previewTitle} src={editUrl} className={frameClass} />
-          ) : (
-            <div className={`${frameClass} flex items-center justify-center text-xs text-muted-foreground`}>{t.previewLoading}</div>
-          )}
+          {previewFrame}
           {imageBusy && <p className="text-center text-xs text-muted-foreground">{t.uploading}</p>}
         </div>
 
         <div className="space-y-4">
-          <div className="space-y-3 rounded-2xl border border-border bg-card p-4">
-            <h3 className="text-sm font-semibold text-foreground">{t.styleTitle}</h3>
-            {sel && (selFont || selColor) ? (
-              <div className="space-y-3">
-                {selFont && (
-                  <label className="block space-y-1.5">
-                    <span className="text-xs font-medium text-muted-foreground">{t.fontLabel}</span>
-                    <select
-                      value={values[selFont] ?? ""}
-                      onChange={(e) => setValue(selFont, e.target.value)}
-                      className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground outline-none focus:border-[#C8A24A]"
-                    >
-                      {!copy.fontOptions.some((o) => o.value === (values[selFont] ?? "")) && (
-                        <option value={values[selFont] ?? ""}>{t.fontCurrent}</option>
-                      )}
-                      {copy.fontOptions.map((o) => (
-                        <option key={o.value} value={o.value}>
-                          {o.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                )}
-                {selColor && (
-                  <label className="flex items-center justify-between gap-3">
-                    <span className="text-xs font-medium text-muted-foreground">{t.colorLabel}</span>
-                    <input
-                      type="color"
-                      value={hex(values[selColor])}
-                      onChange={(e) => setValue(selColor, e.target.value)}
-                      className="h-9 w-16 cursor-pointer rounded-lg border border-border bg-background"
-                    />
-                  </label>
-                )}
-              </div>
-            ) : (
-              <p className="text-xs text-muted-foreground">{sel ? t.styleNone : t.styleHint}</p>
-            )}
-          </div>
-
-          {toggles.length > 0 && (
-            <div className="space-y-3 rounded-2xl border border-border bg-card p-4">
-              <h3 className="text-sm font-semibold text-foreground">{t.sectionsTitle}</h3>
-              <p className="text-xs text-muted-foreground">{t.sectionsHint}</p>
-              {toggles.map((f) => (
-                <div key={f.path} className="flex items-center justify-between gap-3">
-                  <span className="text-sm text-foreground">{f.label}</span>
-                  <Switch
-                    on={(values[f.path] ?? "true") !== "false"}
-                    label={f.label}
-                    onClick={() => setValue(f.path, (values[f.path] ?? "true") === "false" ? "true" : "false")}
-                  />
-                </div>
-              ))}
-            </div>
-          )}
-
-          <div className="space-y-3 rounded-2xl border border-border bg-card p-4">
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-sm font-semibold text-foreground">{t.coverSwitch}</span>
-              <Switch on={withCover} label={t.coverSwitch} onClick={() => setWithCover((v) => !v)} />
-            </div>
-            <button
-              type="button"
-              disabled={saving}
-              onClick={() => void save()}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#C8A24A] px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
-            >
-              {saving ? t.saving : t.save}
-              {saved && !saving && <CheckIcon className="size-4" />}
-            </button>
-            {dirty && !saving && <p className="text-xs text-amber-700">{t.unsaved}</p>}
-          </div>
-
-          <div className="rounded-2xl border border-border bg-card p-4">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <h3 className="text-sm font-semibold text-foreground">{t.advancedTitle}</h3>
-                <p className="text-xs text-muted-foreground">{t.advancedHint}</p>
-              </div>
-              <Switch on={advanced} label={t.advancedTitle} onClick={() => setAdvanced((v) => !v)} />
-            </div>
-            {advanced && (
-              <div className="mt-4 space-y-4 border-t border-border pt-4">
-                {copy.fields.map((field, index) => (
-                  <div key={field.path} className="space-y-1.5">
-                    {(index === 0 || copy.fields[index - 1].group !== field.group) && (
-                      <p className="pt-2 text-xs font-semibold text-foreground">{field.groupLabel}</p>
-                    )}
-                    <label className="block space-y-1.5">
-                      <span className="text-xs font-medium text-muted-foreground">{field.label}</span>
-                      <FieldInput
-                        field={field}
-                        value={values[field.path] ?? ""}
-                        onChange={(v) => setValue(field.path, v)}
-                        fontOptions={copy.fontOptions}
-                        t={t}
-                      />
-                    </label>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {paid ? (
-            <div className="space-y-3 rounded-2xl border border-[#C8A24A]/50 bg-card p-4">
-              <h3 className="text-sm font-semibold text-foreground">{t.paidTitle}</h3>
-              <p className="text-xs text-muted-foreground">{t.paidHint}</p>
-              <div className="flex flex-wrap items-center gap-2">
-                <code dir="ltr" className="min-w-0 flex-1 truncate rounded-lg bg-background px-3 py-2 text-xs">
-                  {finalUrl}
-                </code>
-                <button
-                  type="button"
-                  onClick={() => void copyLink(finalUrl)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-border px-3 py-1.5 text-sm hover:border-[#C8A24A]"
-                >
-                  {copied ? <CheckIcon className="size-4" /> : <CopyIcon className="size-4" />}
-                  {copied ? t.copied : t.copy}
-                </button>
-                <a
-                  href={finalUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-border px-3 py-1.5 text-sm hover:border-[#C8A24A]"
-                >
-                  <EyeIcon className="size-4" />
-                  {t.openPreview}
-                </a>
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-3 rounded-2xl border border-border bg-card p-4">
-              <h3 className="text-sm font-semibold text-foreground">{t.paymentTitle}</h3>
-              <p className="text-xs text-muted-foreground">{t.paymentSoon}</p>
-              {isAdmin && (
-                <button
-                  type="button"
-                  onClick={() => void simulate()}
-                  className="rounded-xl border border-dashed border-[#C8A24A] px-4 py-2 text-sm font-medium text-[#A68832] hover:bg-[#C8A24A]/10"
-                >
-                  {t.simulate}
-                </button>
-              )}
-            </div>
-          )}
+          {stylePanel}
+          {toggles.length > 0 && sectionsPanel}
+          {savePanel}
+          {advancedPanel}
+          {payPanel}
         </div>
       </div>
     </div>
