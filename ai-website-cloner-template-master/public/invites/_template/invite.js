@@ -878,7 +878,8 @@
   /* ===== click-to-edit (customer studio only) =====
      Elements tagged data-ze are made editable in place. The studio (parent frame) hears about focus / typing / commit through
      postMessage and keeps the values; nothing is saved from here. */
-  var EDIT_WIRED = false, EDIT_BASE = null, EDIT_OPTS = null, EDIT_TIMER = 0;
+  var EDIT_WIRED = false, EDIT_TIMER = 0, ALLOWED = null; /* ALLOWED: the paths this copy may edit (sent by the studio); null = not told yet */
+  var COARSE = (function () { try { return !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); } catch (e) { return false; } })();
   function toParent(m) { try { window.parent.postMessage(m, location.origin); } catch (e) {} }
   function zeValue(path) {
     var els = [].slice.call(document.querySelectorAll('[data-ze]')).filter(function (e) { return e.getAttribute('data-ze') === path; });
@@ -892,16 +893,20 @@
   }
   function armEdit() {
     var can = (function () { try { var d = document.createElement('div'); d.contentEditable = 'plaintext-only'; return d.contentEditable === 'plaintext-only'; } catch (e) { return false; } })();
+    function ok(path) { return !ALLOWED || ALLOWED.indexOf(path) >= 0; }
     [].forEach.call(document.querySelectorAll('[data-ze]'), function (e) {
-      e.setAttribute('contenteditable', can ? 'plaintext-only' : 'true'); e.setAttribute('spellcheck', 'false'); e.classList.add('ze');
+      if (!ok(e.getAttribute('data-ze'))) { e.removeAttribute('contenteditable'); e.classList.remove('ze'); return; }
+      /* touch screens: tapping a text asks the studio to open its own input (typing inside a moving page is unreliable there) */
+      if (!COARSE) { e.setAttribute('contenteditable', can ? 'plaintext-only' : 'true'); e.setAttribute('spellcheck', 'false'); }
+      e.classList.add('ze');
     });
-    [].forEach.call(document.querySelectorAll('[data-zi]'), function (e) { e.classList.add('zi'); });
+    [].forEach.call(document.querySelectorAll('[data-zi]'), function (e) { if (ok(e.getAttribute('data-zi'))) e.classList.add('zi'); else e.classList.remove('zi'); });
     if (EDIT_WIRED) return;
     EDIT_WIRED = true;
     var cur = null, orig = '';
     function ze(t) { return t && t.closest ? t.closest('[data-ze]') : null; }
     document.addEventListener('focusin', function (e) {
-      var el = ze(e.target); if (!el) return;
+      var el = ze(e.target); if (!el || !el.classList.contains('ze')) return;
       clearTimeout(EDIT_TIMER);
       cur = el.getAttribute('data-ze'); orig = zeValue(cur);
       toParent({ type: 'zaytora-edit-focus', path: cur, font: el.getAttribute('data-zf') || '', color: el.getAttribute('data-zc') || '', multi: !!el.getAttribute('data-zm') });
@@ -934,6 +939,14 @@
     });
     document.addEventListener('click', function (e) {
       var im = e.target && e.target.closest ? e.target.closest('[data-zi]') : null;
+      if (im && !im.classList.contains('zi')) im = null;
+      var tz = COARSE ? ze(e.target) : null;
+      if (tz && tz.classList.contains('ze')) {
+        e.preventDefault(); e.stopPropagation();
+        var tp = tz.getAttribute('data-ze');
+        toParent({ type: 'zaytora-edit-focus', path: tp, font: tz.getAttribute('data-zf') || '', color: tz.getAttribute('data-zc') || '', multi: !!tz.getAttribute('data-zm'), ask: true, value: zeValue(tp) });
+        return;
+      }
       if (im) { e.preventDefault(); e.stopPropagation(); toParent({ type: 'zaytora-pick-image', path: im.getAttribute('data-zi') }); return; }
       if (!ze(e.target)) toParent({ type: 'zaytora-edit-focus', path: null });
     }, true);
@@ -1391,7 +1404,9 @@
         };
         EDIT_REDRAW = redraw;
         window.addEventListener('message', function (e) {
-          if (e.origin !== location.origin || !e.data || e.data.type !== 'zaytora-live-values' || !e.data.values) return;
+          if (e.origin !== location.origin || !e.data) return;
+          if (e.data.type === 'zaytora-edit-setup' && Array.isArray(e.data.allowed)) { ALLOWED = e.data.allowed.map(String); if (EDIT) armEdit(); return; }
+          if (e.data.type !== 'zaytora-live-values' || !e.data.values) return;
           LIVE = {}; Object.keys(e.data.values).forEach(function (k) { LIVE[k] = e.data.values[k]; });
           redraw();
         });
