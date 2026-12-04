@@ -487,3 +487,11 @@ html.pv{scrollbar-width:none}html.pv::-webkit-scrollbar{display:none}
 .wit-t{margin:0;font-size:calc(clamp(13px,3.6vw,17px) * var(--wst,1));opacity:.85;line-height:1.5}
 .wit-r{display:flex;justify-content:center;gap:6vw;width:100%}
 .wit-n{flex:1 1 0;max-width:45%;min-height:1em;font-family:var(--f-n,inherit);font-size:calc(clamp(16px,5vw,24px) * var(--wsn,1));line-height:1.5;color:var(--r-names,inherit);overflow-wrap:anywhere;text-wrap:balance}
+
+/* click-to-edit (customer studio preview) */
+.ze{cursor:text;outline:1px dashed transparent;outline-offset:3px;border-radius:4px;transition:outline-color .15s,background-color .15s;-webkit-user-select:text;user-select:text}
+.ze:hover{outline-color:rgba(168,131,47,.7)}
+.ze:focus{outline:2px solid #a8832f;background:rgba(255,255,255,.12)}
+.ze:empty{display:inline-block;min-width:2.5em;min-height:1em}
+.zi{cursor:pointer;outline:1px dashed transparent;outline-offset:3px}
+.zi:hover{outline-color:rgba(168,131,47,.9)}

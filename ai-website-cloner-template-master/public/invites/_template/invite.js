@@ -117,6 +117,9 @@
     });
   }
   function nl(s) { return esc(s).replace(/\r?\n/g, '<br>'); }
+  /* click-to-edit (customer studio preview only, ?edit=1): editable texts carry data-ze=<config path>, plus the paths of their font / colour */
+  var EDIT = false, LIVE = {};
+  function ZA(p, f, col, multi) { return EDIT ? ' data-ze="' + p + '"' + (f ? ' data-zf="' + f + '"' : '') + (col ? ' data-zc="' + col + '"' : '') + (multi ? ' data-zm="' + multi + '"' : '') : ''; }
   function isObj(v) { return v && typeof v === 'object' && !Array.isArray(v); }
   function merge(def, src) {
     var out = {};
@@ -167,8 +170,8 @@
     el.addEventListener(ev, fn, opts);
     live.unbind.push(function () { el.removeEventListener(ev, fn, opts); });
   }
-  function title(t) {
-    return '<h2 class="title"><svg aria-hidden="true"><use href="#swirl"/></svg>' + esc(t) + '<svg aria-hidden="true"><use href="#swirl"/></svg></h2>' + decoUnder();
+  function title(t, za) {
+    return '<h2 class="title"><svg aria-hidden="true"><use href="#swirl"/></svg>' + (za ? '<span' + za + '>' + esc(t) + '</span>' : esc(t)) + '<svg aria-hidden="true"><use href="#swirl"/></svg></h2>' + decoUnder();
   }
   /* section decoration (royal mode, opt-in): monogram letter + ornament above, swan + ornament below, every piece switchable */
   var DECO = null;
@@ -223,7 +226,7 @@
   }
 
   function num(v, d, lo, hi) { v = parseFloat(v); return isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; }
-  function wings(t) { return '<span class="r-w"><svg aria-hidden="true"><use href="#rwing"/></svg><span>' + esc(t) + '</span><svg aria-hidden="true"><use href="#rwing"/></svg></span>'; }
+  function wings(t, za) { return '<span class="r-w"><svg aria-hidden="true"><use href="#rwing"/></svg><span' + (za || '') + '>' + esc(t) + '</span><svg aria-hidden="true"><use href="#rwing"/></svg></span>'; }
   /* stickers: free images / GIFs / transparent PNGs / short videos placed by percentage inside the scene or the paper sheet */
   function stickersHtml(list, anchor, only) { /* only: 'old' = just the older %-positioned stickers, 'front'/'back' = just the new width-based ones of that layer */
     return list.map(function (s, i) {
@@ -277,29 +280,29 @@
       ';--r-text:' + (hex2rgb(CO.text) ? CO.text : '#4a3b30') + ';--r-names:' + (hex2rgb(CO.names) ? CO.names : '#2a1d15') +
       fxVars(R.fx) + ';--ad:' + num(A.duration, 1.8, 0.3, 6) + 's;--rg:' + num(A.gap, 0.55, 0, 3) + 's;--rd:' + num(A.delay, 0.5, 0, 6) + 's';
     var i = 0;
-    function el(cls, inner, tag) { var n = i++; return '<' + (tag || 'p') + ' class="r-el ' + cls + '" style="--i:' + n + '">' + inner + '</' + (tag || 'p') + '>'; }
+    function el(cls, inner, tag, za) { var n = i++; return '<' + (tag || 'p') + ' class="r-el ' + cls + '"' + (za || '') + ' style="--i:' + n + '">' + inner + '</' + (tag || 'p') + '>'; }
     /* the two family columns share one grid: every row (title, father, ornament, [middle text], relation, extra, name)
        lines up across both columns, and the middle text pushes everything under it down together */
     function fam() {
-      var D = [R.right || {}, R.left || {}], cls = ['rc-r', 'rc-l'], fb = [H.name1, H.name2], idx = [i++, i++];
+      var D = [R.right || {}, R.left || {}], cls = ['rc-r', 'rc-l'], fb = [H.name1, H.name2], idx = [i++, i++], P = ['royal.right.', 'royal.left.'];
       function row(fn, extra) {
         return D.map(function (d, k) { return '<div class="r-el r-c ' + cls[k] + (extra || '') + '" style="--i:' + idx[k] + '">' + fn(d, k) + '</div>'; }).join('');
       }
-      var g = row(function (d) { return d.title ? '<p class="r-t">' + wings(d.title) + '</p>' : ''; });
-      g += row(function (d) { return d.father ? '<p class="r-f">' + nl(d.father) + '</p>' : ''; });
+      var g = row(function (d, k) { return d.title ? '<p class="r-t">' + wings(d.title, ZA(P[k] + 'title', 'royal.fonts.titles', 'royal.colors.text')) + '</p>' : ''; });
+      g += row(function (d, k) { return d.father ? '<p class="r-f"' + ZA(P[k] + 'father', 'royal.fonts.father', 'royal.colors.text', 1) + '>' + nl(d.father) + '</p>' : ''; });
       g += row(function () { return '<svg class="r-orn" aria-hidden="true"><use href="#rorn"/></svg>'; });
-      if (R.middle) g += '<div class="r-el r-mid" style="--i:' + (i++) + '"><p class="r-m">' + nl(R.middle) + '</p></div>';
-      g += row(function (d) { return d.rel ? '<p class="r-t r-rel">' + wings(d.rel) + '</p>' : ''; });
-      if (D[0].extra || D[1].extra) g += row(function (d) { return d.extra ? '<p class="r-x">' + nl(d.extra) + '</p>' : ''; });
-      g += row(function (d, k) { return '<p class="r-n">' + esc(d.name || fb[k]) + '</p>'; });
+      if (R.middle) g += '<div class="r-el r-mid" style="--i:' + (i++) + '"><p class="r-m"' + ZA('royal.middle', 'royal.fonts.middle', 'royal.colors.text', 1) + '>' + nl(R.middle) + '</p></div>';
+      g += row(function (d, k) { return d.rel ? '<p class="r-t r-rel">' + wings(d.rel, ZA(P[k] + 'rel', 'royal.fonts.titles', 'royal.colors.text')) + '</p>' : ''; });
+      if (D[0].extra || D[1].extra) g += row(function (d, k) { return d.extra ? '<p class="r-x"' + ZA(P[k] + 'extra', null, 'royal.colors.text', 1) + '>' + nl(d.extra) + '</p>' : ''; });
+      g += row(function (d, k) { return '<p class="r-n"' + ZA(P[k] + 'name', 'royal.fonts.names', 'royal.colors.names') + '>' + esc(d.name || fb[k]) + '</p>'; });
       return '<div class="r-fam">' + g + '</div>';
     }
     var h = '<section class="r-scene an-' + ty + '" id="rscene" style="' + vars + '">' + stickersHtml(c.stickers, 'scene') + '<div class="r-sc">';
-    if (R.bismillah) h += el('r-bis', nl(R.bismillah));
-    if (R.invite) h += el('r-inv', nl(R.invite));
+    if (R.bismillah) h += el('r-bis', nl(R.bismillah), undefined, ZA('royal.bismillah', 'royal.fonts.bismillah', 'royal.colors.text', 1));
+    if (R.invite) h += el('r-inv', nl(R.invite), undefined, ZA('royal.invite', 'royal.fonts.invite', 'royal.colors.text', 1));
     h += fam();
     h += witHtml(H.witnesses, i++, '', undefined, witX(R, function (k) { return ff(k); }, hex2rgb(CO.text) ? CO.text : '#4a3b30', hex2rgb(CO.names) ? CO.names : '#2a1d15'));
-    if (R.showDate !== false && dateText) h += el('r-date', esc(dateText)).replace('<p class=', '<p' + (c.hero && c.hero.dateDir === 'ltr' ? ' dir="ltr"' : '') + ' class=').replace('style="', 'style="' + (c.hero && c.hero.dateDir === 'ltr' ? 'unicode-bidi:isolate;direction:ltr;' : ''));
+    if (R.showDate !== false && dateText) h += el('r-date', esc(dateText), undefined, ZA('hero.dateText')).replace('<p class=', '<p' + (c.hero && c.hero.dateDir === 'ltr' ? ' dir="ltr"' : '') + ' class=').replace('style="', 'style="' + (c.hero && c.hero.dateDir === 'ltr' ? 'unicode-bidi:isolate;direction:ltr;' : ''));
     return h + '</div></section>';
   }
   function layers() {
@@ -416,12 +419,13 @@
     var g = 'linear-gradient(180deg,' + css(mix(rgb, [255, 255, 255], 0.3)) + ',' + css(rgb) + ' 55%,' + css(mix(rgb, [0, 0, 0], 0.28)) + ')';
     var frame = K.frame ? resolve(K.frame) : TPL + 'img/card-frame.webp';
     var nameFont = K.font ? ';font-family:' + fontOf(K.font) : '';
-    function nm(t) { var n = String(t || '').trim(); if (!n) return ''; var k = n.length <= 8 ? 1 : Math.max(0.5, 8 / n.length); return '<span class="cc-n" style="--k:' + k.toFixed(3) + nameFont + '">' + esc(n) + '</span>'; }
+    var ed = EDIT && K.enabled === true;
+    function nm(t, path) { var n = String(t || '').trim(); if (!n) return ''; var k = n.length <= 8 ? 1 : Math.max(0.5, 8 / n.length); return '<span class="cc-n"' + (ed ? ZA(path) : '') + ' style="--k:' + k.toFixed(3) + nameFont + '">' + esc(n) + '</span>'; }
     /* the top letter is optional (empty = none); it can also be a picture. Both can be moved and resized. */
     var L = String(K.letter || '').trim().slice(0, 3);
     var pos = function (x, y, dx, dy) { return 'left:' + num(x, dx, 0, 100) + '%;top:' + num(y, dy, 0, 100) + '%'; };
     var mono = L ? '<span class="cc-m" style="' + pos(K.letterX, K.letterY, 50, 21.6) + ';font-size:' + (34 * num(K.letterSize, 1, 0.3, 3)).toFixed(2) + 'cqw;font-family:' + fontOf((DECO && DECO.mono && DECO.mono.font) || 'katibeh') + '">' + esc(L) + '</span>' : '';
-    if (K.img) mono += '<img class="cc-mi" src="' + esc(resolve(K.img)) + '" alt="" draggable="false" style="' + pos(K.imgX, K.imgY, 50, 21.6) + ';width:' + num(K.imgW, 22, 3, 100) + 'cqw">';
+    if (K.img) mono += '<img class="cc-mi"' + (ed ? ' data-zi="closing.card.img"' : '') + ' src="' + esc(resolve(K.img)) + '" alt="" draggable="false" style="' + pos(K.imgX, K.imgY, 50, 21.6) + ';width:' + num(K.imgW, 22, 3, 100) + 'cqw">';
     var amp = (K.name1 && K.name2) ? '<span class="cc-amp">' + esc(K.amp || '&') + '</span>' : '';
     var d = String(K.date || '').trim();
     var T = closingTx(CLX || {});
@@ -432,7 +436,7 @@
       return '<span class="cc-t" style="left:' + num(t.x, 50, -20, 120) + '%;top:' + num(t.y, 70, -20, 120) + '%;font-size:' + (6 * num(t.size, 1, 0.3, 4)).toFixed(2) + 'cqw;color:' + col + (t.font ? ';font-family:' + fontOf(t.font) : '') + '">' + nl(t.text) + '</span>';
     }).join('');
     return '<div class="ccard" style="--cg:' + g + (T.on ? ';--ctx:' + T.x + 'cqw;--cty:' + T.y + 'cqw;--csc:' + T.sc : '') + '"><img class="cc-fr" src="' + esc(frame) + '" alt="" draggable="false">' + mono +
-      '<div class="cc-names">' + nm(K.name1) + amp + nm(K.name2) + '</div>' + (d ? '<span class="cc-d">' + esc(d) + '</span>' : '') + extra + '</div>';
+      '<div class="cc-names">' + nm(K.name1, 'closing.card.name1') + amp + nm(K.name2, 'closing.card.name2') + '</div>' + (d ? '<span class="cc-d"' + (ed ? ZA('closing.card.date') : '') + '>' + esc(d) + '</span>' : '') + extra + '</div>';
   }
 
   /* ===== "swans" look (layout.mode = 'swans'): a faithful rebuild of the original swan-lake invitation.
@@ -463,14 +467,14 @@
     if (!a && !b) return '';
     var t = String(W.title === undefined || W.title === null ? '' : W.title).trim();
     return '<div class="wit ' + (cls === undefined ? 'r-el' : cls) + '" style="--i:' + idx + (style ? ';' + style : '') + (X ? ';' + X.vars + ';margin-top:calc(5cqw + ' + X.top + 'cqw)' : '') + '">' +
-      (t ? '<p class="wit-t"' + (X ? ' style="' + X.t + '"' : '') + '>' + esc(t) + '</p>' : '') +
-      '<div class="wit-r"><span class="wit-n"' + (X ? ' style="' + X.n + '"' : '') + '>' + esc(a) + '</span><span class="wit-n"' + (X ? ' style="' + X.n + '"' : '') + '>' + esc(b) + '</span></div></div>';
+      (t ? '<p class="wit-t"' + ZA('hero.witnesses.title', X && 'royal.fonts.witTitle', X && 'royal.colors.witTitle') + (X ? ' style="' + X.t + '"' : '') + '>' + esc(t) + '</p>' : '') +
+      '<div class="wit-r"><span class="wit-n"' + ZA('hero.witnesses.name1', X && 'royal.fonts.witNames', X && 'royal.colors.witNames') + (X ? ' style="' + X.n + '"' : '') + '>' + esc(a) + '</span><span class="wit-n"' + ZA('hero.witnesses.name2', X && 'royal.fonts.witNames', X && 'royal.colors.witNames') + (X ? ' style="' + X.n + '"' : '') + '>' + esc(b) + '</span></div></div>';
   }
   function swPx(n, d) { return (Math.round(n * 100) / 100) + (d || 'cqw'); }
-  function swPiece(useImg, t, def, file, imgSt, txtSt, font) {
+  function swPiece(useImg, t, def, file, imgSt, txtSt, font, za) {
     t = String(t == null ? '' : t).trim(); if (!t) return '';
     if (useImg && t === def) return '<img class="cimg" src="' + SW + file + '" alt="' + esc(t) + '" style="' + imgSt + '" decoding="async">';
-    return '<div style="font-family:' + font + ';' + txtSt + '">' + esc(t) + '</div>';
+    return '<div' + (za || '') + ' style="font-family:' + font + ';' + txtSt + '">' + esc(t) + '</div>';
   }
   function swScene(c, dateText) {
     var R = c.royal, H = c.hero, F = R.fonts || {}, SC = R.scales || {}, CO = R.colors || {}, A = R.anim || {};
@@ -482,34 +486,34 @@
     if (bis) {
       h += (useImg && bis === 'بسم الله الرحمن الرحيم')
         ? '<img class="cimg r-open a" style="--i:0;width:60cqw;margin-bottom:5cqw" src="' + SW + 'sw-bismillah.webp" alt="' + esc(bis) + '" decoding="async">'
-        : '<div class="r-open a" style="--i:0;margin-bottom:5cqw;font-family:' + ff('bismillah', 'amiri') + ';font-size:' + swPx(8 * sb) + ';color:' + txt + '">' + nl(bis) + '</div>';
+        : '<div class="r-open a"' + ZA('royal.bismillah', 'royal.fonts.bismillah', 'royal.colors.text', 1) + ' style="--i:0;margin-bottom:5cqw;font-family:' + ff('bismillah', 'amiri') + ';font-size:' + swPx(8 * sb) + ';color:' + txt + '">' + nl(bis) + '</div>';
     }
     var lines = String(R.invite || '').split(/\r?\n/).filter(function (x) { return x.trim(); });
     if (lines.length) {
       h += '<div class="r-lines a" style="--i:1;margin-bottom:5cqw">' + lines.map(function (t, k) {
         var last = lines.length > 1 && k === lines.length - 1;
-        return '<span style="font-family:' + ff('invite', 'amiri') + ';font-weight:700;font-size:' + swPx((last ? 7.6 : 5.6) * si) + ';color:' + (last ? '#f1dcc0' : txt) + (last ? ';margin-top:3.5cqw' : '') + '">' + esc(t) + '</span>';
+        return '<span' + ZA('royal.invite', 'royal.fonts.invite', 'royal.colors.text', 'j') + ' style="font-family:' + ff('invite', 'amiri') + ';font-weight:700;font-size:' + swPx((last ? 7.6 : 5.6) * si) + ';color:' + (last ? '#f1dcc0' : txt) + (last ? ';margin-top:3.5cqw' : '') + '">' + esc(t) + '</span>';
       }).join('') + '</div>';
     }
-    var D = [R.right || {}, R.left || {}], side = ['r', 'l'], defRel = ['نجله', 'ابنته'], fb = [H.name1, H.name2], tf = ff('titles', 'katibeh');
+    var D = [R.right || {}, R.left || {}], side = ['r', 'l'], PS = ['royal.right.', 'royal.left.'], defRel = ['نجله', 'ابنته'], fb = [H.name1, H.name2], tf = ff('titles', 'katibeh');
     var cols = D.map(function (d, k) {
       return '<div class="r-col" style="flex:0 0 41cqw">' +
-        swPiece(useImg, d.title, 'السيد', 'sw-sayyid-' + side[k] + '.webp', 'width:29.52cqw', 'font-size:' + swPx(5.4 * sf) + ';color:' + txt, tf) +
-        (d.father ? '<div style="margin-top:1.2cqw;font-family:' + ff('father', 'katibeh') + ';font-size:' + swPx(7 * sf) + ';color:' + txt + ';line-height:1.35;overflow-wrap:anywhere">' + nl(d.father) + '</div>' : '') +
+        swPiece(useImg, d.title, 'السيد', 'sw-sayyid-' + side[k] + '.webp', 'width:29.52cqw', 'font-size:' + swPx(5.4 * sf) + ';color:' + txt, tf, ZA(PS[k] + 'title', 'royal.fonts.titles', 'royal.colors.text')) +
+        (d.father ? '<div' + ZA(PS[k] + 'father', 'royal.fonts.father', 'royal.colors.text', 1) + ' style="margin-top:1.2cqw;font-family:' + ff('father', 'katibeh') + ';font-size:' + swPx(7 * sf) + ';color:' + txt + ';line-height:1.35;overflow-wrap:anywhere">' + nl(d.father) + '</div>' : '') +
         '<img class="cimg" src="' + SW + 'sw-div-' + side[k] + '.webp" alt="" style="width:33.62cqw;margin-top:2cqw" decoding="async"></div>';
     }).join('');
     h += '<div class="r-cols a" style="--i:2;gap:2cqw">' + cols + '</div>';
-    if (R.middle) h += '<div class="r-mid a" style="--i:3;font-family:' + ff('middle', 'amiri') + ';font-size:' + swPx(6 * sm) + ';font-weight:700;color:' + txt + ';margin:5cqw 0">' + nl(R.middle) + '</div>';
+    if (R.middle) h += '<div class="r-mid a"' + ZA('royal.middle', 'royal.fonts.middle', 'royal.colors.text', 1) + ' style="--i:3;font-family:' + ff('middle', 'amiri') + ';font-size:' + swPx(6 * sm) + ';font-weight:700;color:' + txt + ';margin:5cqw 0">' + nl(R.middle) + '</div>';
     var cols2 = D.map(function (d, k) {
       return '<div class="r-col" style="flex:0 0 41cqw">' +
-        swPiece(useImg, d.rel, defRel[k], 'sw-rel-' + side[k] + '.webp', 'height:4.4cqw;width:auto', 'font-size:' + swPx(4.4 * sf) + ';color:' + txt, tf) +
-        '<div style="margin-top:2.5cqw;font-family:' + ff('names', 'katibeh') + ';font-size:' + swPx(11 * sn) + ';color:' + nmc + ';line-height:1.25;overflow-wrap:anywhere">' + esc(d.name || fb[k] || '') + '</div>' +
-        (d.extra ? '<div class="r-x" style="margin-top:1cqw">' + nl(d.extra) + '</div>' : '') + '</div>';
+        swPiece(useImg, d.rel, defRel[k], 'sw-rel-' + side[k] + '.webp', 'height:4.4cqw;width:auto', 'font-size:' + swPx(4.4 * sf) + ';color:' + txt, tf, ZA(PS[k] + 'rel', 'royal.fonts.titles', 'royal.colors.text')) +
+        '<div' + ZA(PS[k] + 'name', 'royal.fonts.names', 'royal.colors.names') + ' style="margin-top:2.5cqw;font-family:' + ff('names', 'katibeh') + ';font-size:' + swPx(11 * sn) + ';color:' + nmc + ';line-height:1.25;overflow-wrap:anywhere">' + esc(d.name || fb[k] || '') + '</div>' +
+        (d.extra ? '<div class="r-x"' + ZA(PS[k] + 'extra', null, 'royal.colors.text', 1) + ' style="margin-top:1cqw">' + nl(d.extra) + '</div>' : '') + '</div>';
     }).join('');
     h += '<div class="r-cols2 a" style="--i:4;gap:2cqw">' + cols2 + '</div>';
     h += witHtml(H.witnesses, 4, '', 'a', witX(R, ff, txt, nmc));
     if (R.showDate !== false && (dateText || R.day)) {
-      h += '<div class="r-date2 a" style="--i:5;margin-top:6cqw">' + (R.day ? '<div class="r-day"' + dayStyle(R) + '>' + esc(R.day) + '</div>' : '') + '<div class="r-dt"' + (c.hero.dateDir === 'ltr' ? ' dir="ltr"' : '') + ' style="font-size:' + swPx(9) + (c.hero.dateDir === 'ltr' ? ';unicode-bidi:isolate;direction:ltr' : '') + '">' + esc(dateText) + '</div></div>';
+      h += '<div class="r-date2 a" style="--i:5;margin-top:6cqw">' + (R.day ? '<div class="r-day"' + dayStyle(R) + '>' + esc(R.day) + '</div>' : '') + '<div class="r-dt"' + ZA('hero.dateText') + (c.hero.dateDir === 'ltr' ? ' dir="ltr"' : '') + ' style="font-size:' + swPx(9) + (c.hero.dateDir === 'ltr' ? ';unicode-bidi:isolate;direction:ltr' : '') + '">' + esc(dateText) + '</div></div>';
     }
     var map = { rise: ['rise', 'up'], drop: ['rise', 'down'], slide: ['rise', 'left'], fade: ['fade'], zoom: ['soft'], blur: ['soft'], soft: ['soft'] };
     var m = map[A.type] || map.soft, dist = 18, tx = '0', ty = '0', sc = 1, bl = '0px';
@@ -595,9 +599,9 @@
     var L2 = c.location;
     if (L2.enabled && (L2.venue || L2.address || L2.mapUrl)) {
       PT.location = swSec('location', kinds.location, L2.title, ['rz-tr', 'rz-bl'], swTitle('location', L2.title) + '<div class="card"><svg class="pin" aria-hidden="true"><use href="#pinicon"/></svg>' +
-        (L2.venue ? '<p class="venue"' + (L2.venueLang ? ' dir="ltr" lang="' + esc(L2.venueLang) + '"' : '') + '>' + esc(L2.venue) + '</p>' : '') +
+        (L2.venue ? '<p class="venue"' + ZA('location.venue') + (L2.venueLang ? ' dir="ltr" lang="' + esc(L2.venueLang) + '"' : '') + '>' + esc(L2.venue) + '</p>' : '') +
         (L2.venueEn ? '<p class="venue-en" dir="ltr" lang="en">' + esc(L2.venueEn) + '</p>' : '') +
-        (L2.address ? '<p class="addr">' + nl(L2.address) + '</p>' : '') +
+        (L2.address ? '<p class="addr"' + ZA('location.address', null, null, 1) + '>' + nl(L2.address) + '</p>' : '') +
         swMapBtn(L2) + '</div><!--SWAN-->', FL, CP);
     }
     var notes = c.notes.items.filter(function (n) { return n && n.text; });
@@ -746,30 +750,30 @@
     if (ivory) {
     var IV = c.ivory;
     var types = ['rise', 'fade', 'drop', 'zoom', 'blur', 'slide'], hty = types.indexOf((c.royal.anim || {}).type) >= 0 ? c.royal.anim.type : 'rise', hi = 0;
-    function hel(cls, inner, tag) { var n = hi++; return '<' + (tag || 'p') + ' class="r-el ' + cls + '" style="--i:' + n + '">' + inner + '</' + (tag || 'p') + '>'; }
+    function hel(cls, inner, tag, za) { var n = hi++; return '<' + (tag || 'p') + ' class="r-el ' + cls + '"' + (za || '') + ' style="--i:' + n + '">' + inner + '</' + (tag || 'p') + '>'; }
     var heroH = '<section class="paper ivhero sec-hero an-' + hty + (IV.namesLayout === 'row' ? ' names-row' : '') + '" id="rscene" aria-label="' + esc(names) + '">' +
-      (H.bismillah ? hel('bismillah', esc(H.bismillah)) : '') +
-      (H.intro ? hel('ivtop', nl(H.intro)) : '') +
-      hel('names', '<span>' + esc(H.name1) + '</span>' + (H.name2 ? '<span class="amp">' + esc(H.connector) + '</span><span>' + esc(H.name2) + '</span>' : ''), 'h1') +
+      (H.bismillah ? hel('bismillah', esc(H.bismillah), undefined, ZA('hero.bismillah', 'royal.fonts.bismillah', 'royal.colors.text')) : '') +
+      (H.intro ? hel('ivtop', nl(H.intro), undefined, ZA('hero.intro', 'royal.fonts.invite', 'royal.colors.text', 1)) : '') +
+      hel('names', '<span' + ZA('hero.name1', 'royal.fonts.names', 'royal.colors.names') + '>' + esc(H.name1) + '</span>' + (H.name2 ? '<span class="amp">' + esc(H.connector) + '</span><span' + ZA('hero.name2', 'royal.fonts.names', 'royal.colors.names') + '>' + esc(H.name2) + '</span>' : ''), 'h1') +
       witHtml(H.witnesses, hi++) +
-      (H.occasion ? hel('kind', esc(H.occasion)) : '') +
-      '<div class="ivdate r-el" style="--i:' + (hi++) + '">' + (IV.dateLead ? '<p class="t1">' + esc(IV.dateLead) + '</p>' : '') + (IV.weekday ? '<p class="t2">' + esc(IV.weekday) + '</p>' : '') +
-      (dateText ? '<p class="t3"' + dateDir(c) + '>' + esc(dateText) + '</p>' : '') + '</div></section>';
+      (H.occasion ? hel('kind', esc(H.occasion), undefined, ZA('hero.occasion', 'royal.fonts.titles', 'royal.colors.text')) : '') +
+      '<div class="ivdate r-el" style="--i:' + (hi++) + '">' + (IV.dateLead ? '<p class="t1"' + ZA('ivory.dateLead') + '>' + esc(IV.dateLead) + '</p>' : '') + (IV.weekday ? '<p class="t2"' + ZA('ivory.weekday') + '>' + esc(IV.weekday) + '</p>' : '') +
+      (dateText ? '<p class="t3"' + dateDir(c) + ZA('hero.dateText') + '>' + esc(dateText) + '</p>' : '') + '</div></section>';
     h += stickersHtml(c.stickers, 'page', 'old');
     ['back', 'front'].forEach(function (ly) { var sh = stickersHtml(c.stickers, 'page', ly); if (sh) h += '<div class="stk-layer" style="z-index:' + (ly === 'back' ? 1 : 3) + '">' + sh + '</div>'; });
     h += ivInject(heroH, stickersHtml(c.stickers, 'scene')) + ivPagesAfter(c, 'hero');
     } else if (!royal) {
     h += '<section class="' + SEC + '" aria-label="' + esc(names) + '">' + fl('fl-tl', 'f-tl-rose.webp', 282, 283) + fl('fl-tr', 'f-tr-vine.webp', 420, 618) +
       '<div class="hero-top"></div>';
-    if (H.bismillah) h += '<p class="bismillah">' + esc(H.bismillah) + '</p>';
-    if (H.eyebrow) h += '<p class="latin">' + esc(H.eyebrow) + '</p>';
-    h += '<h1 class="names"><span>' + esc(H.name1) + '</span>' +
-      (H.name2 ? '<span class="amp">' + esc(H.connector) + '</span><span>' + esc(H.name2) + '</span>' : '') + '</h1>';
+    if (H.bismillah) h += '<p class="bismillah"' + ZA('hero.bismillah') + '>' + esc(H.bismillah) + '</p>';
+    if (H.eyebrow) h += '<p class="latin"' + ZA('hero.eyebrow') + '>' + esc(H.eyebrow) + '</p>';
+    h += '<h1 class="names"><span' + ZA('hero.name1') + '>' + esc(H.name1) + '</span>' +
+      (H.name2 ? '<span class="amp">' + esc(H.connector) + '</span><span' + ZA('hero.name2') + '>' + esc(H.name2) + '</span>' : '') + '</h1>';
     h += witHtml(H.witnesses, 0, '', '');
-    if (H.occasion) h += '<p class="kind">' + esc(H.occasion) + '</p>';
-    if (dateText) h += '<p class="date"' + dateDir(c) + '>' + esc(dateText) + '</p>';
-    if (H.quote || H.verse) h += '<p class="quote poem">' + nl(H.quote) + (H.verse ? '<small>' + esc(H.verse) + '</small>' : '') + '</p>';
-    if (H.intro) h += '<p class="inv">' + nl(H.intro) + '</p>';
+    if (H.occasion) h += '<p class="kind"' + ZA('hero.occasion') + '>' + esc(H.occasion) + '</p>';
+    if (dateText) h += '<p class="date"' + dateDir(c) + ZA('hero.dateText') + '>' + esc(dateText) + '</p>';
+    if (H.quote || H.verse) h += '<p class="quote poem">' + (EDIT ? '<span' + ZA('hero.quote', null, null, 1) + '>' + nl(H.quote) + '</span>' : nl(H.quote)) + (H.verse ? '<small' + ZA('hero.verse') + '>' + esc(H.verse) + '</small>' : '') + '</p>';
+    if (H.intro) h += '<p class="inv"' + ZA('hero.intro', null, null, 1) + '>' + nl(H.intro) + '</p>';
     h += '</section>';
     }
 
@@ -788,7 +792,7 @@
       var IVD = c.ivory, MON = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
       PT.details = '<section class="' + SEC + ' ivdet" aria-label="' + esc(IVD.detailsTitle) + '">' +
         (IVD.showBanner !== false && IVD.banner ? '<img class="ivban" alt="" src="' + esc(resolve(IVD.banner)) + '">' : '') +
-        title(IVD.detailsTitle) + (IVD.detailsSub ? '<p class="sub">' + esc(IVD.detailsSub) + '</p>' : '') +
+        title(IVD.detailsTitle, ZA('ivory.detailsTitle')) + (IVD.detailsSub ? '<p class="sub"' + ZA('ivory.detailsSub') + '>' + esc(IVD.detailsSub) + '</p>' : '') +
         '<div class="card ivdate-card">' + (start ? '<div class="date-box"><span class="dd">' + esc(String(parseInt(start.d, 10))) + '</span><span class="sep"></span><span class="mm">' + esc(MON[parseInt(start.mo, 10) - 1] + ' ' + start.y) + (IVD.weekday ? '<br>' + esc(IVD.weekday) : '') + '</span></div>' : '') +
         (IVD.hijri ? '<p class="hijri">' + esc(IVD.hijri) + '</p>' : '') + '</div></section>';
     }
@@ -807,10 +811,10 @@
     /* location */
     var L2 = c.location;
     if (L2.enabled && (L2.venue || L2.address || L2.mapUrl)) {
-      PT.location = '<section class="' + SEC + '" aria-label="' + esc(L2.title) + '">' + decoTop('location', FL) + title(L2.title) + '<div class="card">' + (ivory && c.ivory.venueLabel ? '<p class="vlabel">' + esc(c.ivory.venueLabel) + '</p>' : '') + '<svg class="pin" aria-hidden="true"><use href="#pinicon"/></svg>' +
-        (L2.venue ? '<p class="venue"' + (L2.venueLang ? ' dir="ltr" lang="' + esc(L2.venueLang) + '"' : '') + '>' + esc(L2.venue) + '</p>' : '') +
+      PT.location = '<section class="' + SEC + '" aria-label="' + esc(L2.title) + '">' + decoTop('location', FL) + title(L2.title) + '<div class="card">' + (ivory && c.ivory.venueLabel ? '<p class="vlabel"' + ZA('ivory.venueLabel') + '>' + esc(c.ivory.venueLabel) + '</p>' : '') + '<svg class="pin" aria-hidden="true"><use href="#pinicon"/></svg>' +
+        (L2.venue ? '<p class="venue"' + ZA('location.venue') + (L2.venueLang ? ' dir="ltr" lang="' + esc(L2.venueLang) + '"' : '') + '>' + esc(L2.venue) + '</p>' : '') +
         (L2.venueEn ? '<p class="venue-en" dir="ltr" lang="en">' + esc(L2.venueEn) + '</p>' : '') +
-        (L2.address ? '<p class="addr">' + nl(L2.address) + '</p>' : '') +
+        (L2.address ? '<p class="addr"' + ZA('location.address', null, null, 1) + '>' + nl(L2.address) + '</p>' : '') +
         (/^https?:\/\//i.test(L2.mapUrl) ? '<a class="btn" href="' + esc(L2.mapUrl) + '" target="_blank" rel="noopener">' + esc(L2.mapLabel) + '</a>' : '') +
         '</div>' + decoBottom('location') + '</section>';
     }
@@ -843,8 +847,8 @@
     PT.closing = '<section class="' + SEC + '" aria-label="' + esc(CL.sign || names) + '">' + decoTop('closing', FL) + fl('fl-bl', 'f-bl-big.webp', 560, 657) + fl('fl-br', 'f-br.webp', 437, 659) +
       (function () {
         var T = closingTx(CL), inner = (CL.latin ? '<p class="latin" style="margin-top:6px">' + esc(CL.latin) + '</p>' : '') +
-          (CL.text ? '<p class="quote" style="font-size:30px">' + esc(CL.text) + '</p>' : '') +
-          (CL.sign ? '<p class="sign">' + esc(CL.sign) + '</p>' : '');
+          (CL.text ? '<p class="quote"' + ZA('closing.text') + ' style="font-size:30px">' + esc(CL.text) + '</p>' : '') +
+          (CL.sign ? '<p class="sign"' + ZA('closing.sign') + '>' + esc(CL.sign) + '</p>' : '');
         return T.on && inner ? '<div class="cl-txt" style="--ctx:' + T.x + ';--cty:' + T.y + ';--csc:' + T.sc + '">' + inner + '</div>' : inner;
       })() + decoBottom('closing') + '<div class="closing-space"></div></section>';
     secOrder(c).forEach(function (k) { h += ivory ? ivSec(PT[k] || '', k) + ivPagesAfter(c, k) : (PT[k] || ''); });
@@ -868,7 +872,73 @@
     if (opts.keepScroll) setTimeout(function () { root.style.minHeight = ''; }, 60);
 
     wire(c, { start: start, names: names, dateText: dateText, opts: opts });
+    if (EDIT) armEdit();
   }
+
+  /* ===== click-to-edit (customer studio only) =====
+     Elements tagged data-ze are made editable in place. The studio (parent frame) hears about focus / typing / commit through
+     postMessage and keeps the values; nothing is saved from here. */
+  var EDIT_WIRED = false, EDIT_BASE = null, EDIT_OPTS = null, EDIT_TIMER = 0;
+  function toParent(m) { try { window.parent.postMessage(m, location.origin); } catch (e) {} }
+  function zeValue(path) {
+    var els = [].slice.call(document.querySelectorAll('[data-ze]')).filter(function (e) { return e.getAttribute('data-ze') === path; });
+    if (!els.length) return '';
+    var mode = els[0].getAttribute('data-zm'), txt;
+    function one(e) { return String(e.innerText == null ? e.textContent : e.innerText).replace(/\u00a0/g, ' ').replace(/\r/g, ''); }
+    if (mode === 'j') txt = els.map(one).map(function (x) { return x.replace(/\n+/g, ' ').trim(); }).filter(Boolean).join('\n');
+    else if (mode) txt = one(els[0]).replace(/\n+$/, '');
+    else txt = one(els[0]).replace(/\s*\n\s*/g, ' ').trim();
+    return txt;
+  }
+  function armEdit() {
+    var can = (function () { try { var d = document.createElement('div'); d.contentEditable = 'plaintext-only'; return d.contentEditable === 'plaintext-only'; } catch (e) { return false; } })();
+    [].forEach.call(document.querySelectorAll('[data-ze]'), function (e) {
+      e.setAttribute('contenteditable', can ? 'plaintext-only' : 'true'); e.setAttribute('spellcheck', 'false'); e.classList.add('ze');
+    });
+    [].forEach.call(document.querySelectorAll('[data-zi]'), function (e) { e.classList.add('zi'); });
+    if (EDIT_WIRED) return;
+    EDIT_WIRED = true;
+    var cur = null, orig = '';
+    function ze(t) { return t && t.closest ? t.closest('[data-ze]') : null; }
+    document.addEventListener('focusin', function (e) {
+      var el = ze(e.target); if (!el) return;
+      clearTimeout(EDIT_TIMER);
+      cur = el.getAttribute('data-ze'); orig = zeValue(cur);
+      toParent({ type: 'zaytora-edit-focus', path: cur, font: el.getAttribute('data-zf') || '', color: el.getAttribute('data-zc') || '', multi: !!el.getAttribute('data-zm') });
+    });
+    document.addEventListener('input', function (e) {
+      var el = ze(e.target); if (!el) return;
+      toParent({ type: 'zaytora-edit-input', path: el.getAttribute('data-ze'), value: zeValue(el.getAttribute('data-ze')) });
+      window.dispatchEvent(new Event('resize'));
+    });
+    document.addEventListener('focusout', function (e) {
+      var el = ze(e.target); if (!el) return;
+      var path = el.getAttribute('data-ze'), v = zeValue(path);
+      if (path === cur && v !== orig) { LIVE[path] = v; toParent({ type: 'zaytora-edit-commit', path: path, value: v }); }
+      cur = null;
+      /* redraw once nothing else is being edited, so every place that shows the same text catches up */
+      clearTimeout(EDIT_TIMER);
+      EDIT_TIMER = setTimeout(function () { if (!ze(document.activeElement) && EDIT_REDRAW) EDIT_REDRAW(); }, 350);
+    });
+    document.addEventListener('keydown', function (e) {
+      var el = ze(e.target); if (!el) return;
+      if (e.key === 'Enter' && !el.getAttribute('data-zm')) { e.preventDefault(); el.blur(); }
+      if (e.key === 'Escape') el.blur();
+    });
+    document.addEventListener('paste', function (e) {
+      var el = ze(e.target); if (!el) return;
+      e.preventDefault();
+      var t = (e.clipboardData || window.clipboardData).getData('text') || '';
+      if (!el.getAttribute('data-zm')) t = t.replace(/\s*\n\s*/g, ' ');
+      document.execCommand('insertText', false, t);
+    });
+    document.addEventListener('click', function (e) {
+      var im = e.target && e.target.closest ? e.target.closest('[data-zi]') : null;
+      if (im) { e.preventDefault(); e.stopPropagation(); toParent({ type: 'zaytora-pick-image', path: im.getAttribute('data-zi') }); return; }
+      if (!ze(e.target)) toParent({ type: 'zaytora-edit-focus', path: null });
+    }, true);
+  }
+  var EDIT_REDRAW = null;
 
   /* ---------- behaviour ---------- */
   function wire(c, ctx) {
@@ -1301,22 +1371,29 @@
     if (window.__ZAYTORA_INVITE__ && window.__ZAYTORA_INVITE__.config) {
       /* skipCover: editor preview with the cover switched off (the server only sends it on a watermarked preview) */
       var base0 = window.__ZAYTORA_INVITE__.config, skip0 = window.__ZAYTORA_INVITE__.skipCover === true;
+      EDIT = window.__ZAYTORA_INVITE__.edit === true && window.parent !== window;
       loadGuest(function () { render(base0, skip0 ? { skipCover: true, noAutoMusic: true } : {}); });
       /* live editing: the customer editor sends the form values (same origin) and the page redraws at once, nothing is saved.
          Only on a watermarked page, i.e. an unpaid copy / template preview, never on a real invitation. */
-      if (window.__ZAYTORA_INVITE__.watermark === true && window.parent !== window) {
-        window.addEventListener('message', function (e) {
-          if (e.origin !== location.origin || !e.data || e.data.type !== 'zaytora-live-values' || !e.data.values) return;
+      if ((window.__ZAYTORA_INVITE__.watermark === true || EDIT) && window.parent !== window) {
+        var redraw = function () {
           var cfg = JSON.parse(JSON.stringify(base0 || {}));
-          Object.keys(e.data.values).forEach(function (path) {
-            var v = e.data.values[path];
+          Object.keys(LIVE).forEach(function (path) {
+            var v = LIVE[path];
             if (typeof v !== 'string' || !/^[A-Za-z0-9_.]+$/.test(path) || /(^|\.)(__proto__|constructor|prototype)(\.|$)/.test(path)) return;
             var ks = path.split('.'), o = cfg;
             for (var i = 0; i < ks.length - 1; i++) { if (!o[ks[i]] || typeof o[ks[i]] !== 'object') o[ks[i]] = {}; o = o[ks[i]]; }
-            o[ks[ks.length - 1]] = v;
+            var last = ks[ks.length - 1];
+            if (/^(enabled)$/.test(last) && (v === 'true' || v === 'false')) o[last] = v === 'true'; else o[last] = v;
             if (path === 'media.music' && v) o.musicEnabled = true;
           });
           render(cfg, { skipCover: skip0, keepScroll: true, noAutoMusic: true });
+        };
+        EDIT_REDRAW = redraw;
+        window.addEventListener('message', function (e) {
+          if (e.origin !== location.origin || !e.data || e.data.type !== 'zaytora-live-values' || !e.data.values) return;
+          LIVE = {}; Object.keys(e.data.values).forEach(function (k) { LIVE[k] = e.data.values[k]; });
+          redraw();
         });
         window.parent.postMessage({ type: 'zaytora-live-ready' }, location.origin);
       }

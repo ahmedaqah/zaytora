@@ -28,6 +28,16 @@ public class PrivateTemplateCopyDto
     public string PaymentStatus { get; set; } = string.Empty;
     public string? SourceTemplateSlug { get; set; }
     public List<PrivateTemplateFieldDto> Fields { get; set; } = [];
+
+    // The fonts the customer may pick for "font" fields: the template author's uploaded fonts first, then the built-in ones.
+    public List<PrivateTemplateFontOptionDto> FontOptions { get; set; } = [];
+}
+
+public class PrivateTemplateFontOptionDto
+{
+    public string Value { get; set; } = string.Empty;
+    public string Label { get; set; } = string.Empty;
+    public bool Uploaded { get; set; }
 }
 
 // PUT /api/private-templates/mine/{slug}: path -> new value, only paths the template allows.

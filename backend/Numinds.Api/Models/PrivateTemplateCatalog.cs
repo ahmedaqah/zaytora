@@ -40,7 +40,17 @@ public static partial class PrivateTemplateCatalog
         ["date"] = "الموعد والمكان",
         ["closing"] = "الختام والتواصل",
         ["media"] = "الصورة والموسيقى",
+        ["sections"] = "إظهار الأقسام وإخفاؤها",
+        ["fonts"] = "الخطوط",
+        ["colors"] = "الألوان",
     };
+
+    // The built-in fonts a customer may pick besides the template author's own uploads (royal.customFonts).
+    public static readonly IReadOnlyList<(string Value, string Label)> BuiltInFonts =
+    [
+        ("katibeh", "كتيبة"), ("aref", "عارف رقعة"), ("amiri", "أميري"), ("lateef", "لطيف"), ("scheherazade", "شهرزاد"),
+        ("mirza", "ميرزا"), ("reem", "ريم كوفي"), ("cinzel", "Cinzel"),
+    ];
 
     public static readonly IReadOnlyList<PrivateTemplateField> Fields =
     [
@@ -94,7 +104,30 @@ public static partial class PrivateTemplateCatalog
         new("rsvp.whatsapp2", "رقم واتساب ثانٍ (اختياري)", "phone", "closing", "all"),
         // media — every look
         new("ogImage", "صورة معاينة الرابط (واتساب)", "image", "media", "all"),
+        new("closing.card.img", "الصورة في بطاقة الختام", "image", "media", "closingCard"),
         new("media.music", "الموسيقى", "audio", "media", "all"),
+
+        // sections: switches the customer may flip (a template lists only the ones it allows)
+        new("hero.witnesses.enabled", "الأشابين", "toggle", "sections", "all"),
+        new("countdown.enabled", "العدّاد التنازلي", "toggle", "sections", "all"),
+        new("schedule.enabled", "برنامج الحفل", "toggle", "sections", "all"),
+        new("location.enabled", "الموقع", "toggle", "sections", "all"),
+        new("notes.enabled", "التعليمات الخاصة", "toggle", "sections", "all"),
+        new("rsvp.enabled", "تأكيد الحضور", "toggle", "sections", "all"),
+
+        // fonts and colours: only the looks that keep them per text (royal, swans and ivory)
+        new("royal.fonts.bismillah", "خط البسملة", "font", "fonts", "royal,swans,ivory"),
+        new("royal.fonts.invite", "خط نص الدعوة", "font", "fonts", "royal,swans,ivory"),
+        new("royal.fonts.middle", "خط الجملة الوسطى", "font", "fonts", "royal,swans,ivory"),
+        new("royal.fonts.titles", "خط الألقاب", "font", "fonts", "royal,swans,ivory"),
+        new("royal.fonts.father", "خط اسم الأب والصلة", "font", "fonts", "royal,swans"),
+        new("royal.fonts.names", "خط أسماء العروسين", "font", "fonts", "royal,swans,ivory"),
+        new("royal.fonts.witTitle", "خط عنوان الأشابين", "font", "fonts", "royal,swans"),
+        new("royal.fonts.witNames", "خط أسماء الأشابين", "font", "fonts", "royal,swans"),
+        new("royal.colors.text", "لون النصوص", "color", "colors", "royal,swans,ivory"),
+        new("royal.colors.names", "لون أسماء العروسين", "color", "colors", "royal,swans,ivory"),
+        new("royal.colors.witTitle", "لون عنوان الأشابين", "color", "colors", "royal,swans"),
+        new("royal.colors.witNames", "لون أسماء الأشابين", "color", "colors", "royal,swans"),
     ];
 
     // The look of an invitation, defaulting to classic like the renderer does.
@@ -122,6 +155,12 @@ public static partial class PrivateTemplateCatalog
 
     [GeneratedRegex(@"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$")]
     private static partial Regex DateTimePattern();
+
+    [GeneratedRegex(@"^(katibeh|aref|amiri|lateef|scheherazade|mirza|reem|cinzel|cf:[\w-]{1,40})$")]
+    private static partial Regex FontPattern();
+
+    [GeneratedRegex("^#[0-9a-fA-F]{6}$")]
+    private static partial Regex ColorPattern();
 
     [GeneratedRegex(@"^[0-9+ ]{5,20}$")]
     private static partial Regex PhonePattern();
@@ -151,6 +190,12 @@ public static partial class PrivateTemplateCatalog
                 return PhonePattern().IsMatch(value) ? null : "Invalid phone number.";
             case "url":
                 return value.Length <= 500 && value.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ? null : "Link must start with https://";
+            case "toggle":
+                return value is "true" or "false" ? null : "Invalid value.";
+            case "font":
+                return FontPattern().IsMatch(value) ? null : "Invalid font.";
+            case "color":
+                return ColorPattern().IsMatch(value) ? null : "Invalid colour.";
             case "image":
             case "audio":
                 // Only files uploaded through the customer upload endpoint (our own storage folder), of the right
@@ -172,7 +217,8 @@ public static partial class PrivateTemplateCatalog
         {
             if (node is not JsonObject obj || !obj.TryGetPropertyValue(key, out node)) return null;
         }
-        return node is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
+        if (node is JsonValue v && v.TryGetValue<bool>(out var b)) return b ? "true" : "false";
+        return node is JsonValue v2 && v2.TryGetValue<string>(out var s) ? s : null;
     }
 
     public static void Write(JsonObject root, string path, string value)
@@ -187,6 +233,11 @@ public static partial class PrivateTemplateCatalog
                 cur[keys[i]] = next;
             }
             cur = next;
+        }
+        if (Find(path)?.Type == "toggle")
+        {
+            if (value.Length > 0) cur[keys[^1]] = value == "true"; // an empty value leaves the switch as the template has it
+            return;
         }
         cur[keys[^1]] = value;
         // a customer-supplied song must play even if the template ships with music switched off

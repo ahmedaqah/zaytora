@@ -110,8 +110,9 @@ export function claimPrivateInvite(token: string) {
 }
 
 // Customer — the invitations handed over to this account.
-export function listMyPrivateInvites() {
-  return apiClient.get<OwnedPrivateInviteDto[]>("/private-invites/mine");
+// scope "drafts": the unpaid copies made from a customer template (the customer-templates trial); default: real invitations.
+export function listMyPrivateInvites(scope?: "drafts") {
+  return apiClient.get<OwnedPrivateInviteDto[]>(`/private-invites/mine${scope ? `?scope=${scope}` : ""}`);
 }
 
 // Owner / admin — every answer sent from the invitation page, newest first.
