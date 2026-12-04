@@ -112,6 +112,21 @@ public class PrivateTemplatesController(
         return row.OwnerUserId == userId || User.IsInRole(Roles.Admin) ? row : null;
     }
 
+    // The fonts the template's author uploaded into the invitation (royal.customFonts: id, name).
+    private static List<(string Id, string Name)> CustomFonts(JsonNode? root)
+    {
+        var list = new List<(string, string)>();
+        if (root?["royal"]?["customFonts"] is not JsonArray arr) return list;
+        foreach (var item in arr)
+        {
+            var id = item?["id"]?.ToString();
+            if (string.IsNullOrEmpty(id) || !System.Text.RegularExpressions.Regex.IsMatch(id, @"^[\w-]{1,40}$")) continue;
+            var name = item?["name"]?.ToString();
+            list.Add((id, string.IsNullOrWhiteSpace(name) ? id : name!));
+        }
+        return list;
+    }
+
     private static List<string> ReadEditable(PrivateInvite row)
     {
         if (string.IsNullOrWhiteSpace(row.EditableFieldsJson)) return [];
@@ -260,7 +275,7 @@ public class PrivateTemplatesController(
     // POST /api/private-templates/start/{slug}: makes the signed-in user their own copy of a template.
     [HttpPost("start/{slug}")]
     [Authorize]
-    public async Task<ActionResult<PrivateTemplateStartResponse>> Start(string slug, CancellationToken ct)
+    public async Task<ActionResult<PrivateTemplateStartResponse>> Start(string slug, [FromQuery] bool fresh, CancellationToken ct)
     {
         if (!await CanUseAsync(ct)) return NotFound();
         var userId = await CurrentUserIdAsync();
@@ -268,6 +283,22 @@ public class PrivateTemplatesController(
 
         var template = await db.PrivateInvites.AsNoTracking().FirstOrDefaultAsync(i => i.Slug == slug && i.IsCustomerTemplate, ct);
         if (template is null) return NotFound(new { message = "Template not found." });
+
+        // Choosing the same template again continues the unpaid copy the user already has instead of piling up another one.
+        // fresh=true ("start over") drops that copy and makes a clean one.
+        var existing = await db.PrivateInvites
+            .Where(i => i.OwnerUserId == userId && i.SourceTemplateSlug == slug && i.PaymentStatus != "paid")
+            .OrderByDescending(i => i.UpdatedAt)
+            .ToListAsync(ct);
+        if (existing.Count > 0 && !fresh)
+        {
+            return Ok(new PrivateTemplateStartResponse { Slug = existing[0].Slug });
+        }
+        if (existing.Count > 0)
+        {
+            db.PrivateInvites.RemoveRange(existing);
+            await db.SaveChangesAsync(ct);
+        }
 
         var open = await db.PrivateInvites.CountAsync(i => i.OwnerUserId == userId && i.PaymentStatus != "paid", ct);
         if (open >= MaxOpenCopiesPerUser)
@@ -293,6 +324,29 @@ public class PrivateTemplatesController(
         db.PrivateInvites.Add(copy);
         await db.SaveChangesAsync(ct);
         return Ok(new PrivateTemplateStartResponse { Slug = copy.Slug });
+    }
+
+    // GET /api/private-templates/admin/copies: how many unpaid trial copies exist (admin only).
+    [HttpGet("admin/copies")]
+    [Authorize(Roles = Roles.Admin)]
+    public async Task<ActionResult<object>> CountCopies(CancellationToken ct)
+    {
+        var count = await db.PrivateInvites.CountAsync(i => i.SourceTemplateSlug != null && i.PaymentStatus != "paid", ct);
+        return Ok(new { count });
+    }
+
+    // DELETE /api/private-templates/admin/copies: removes every unpaid copy made from a customer template. Paid copies,
+    // templates and all other invitations are never touched (admin only).
+    [HttpDelete("admin/copies")]
+    [Authorize(Roles = Roles.Admin)]
+    public async Task<ActionResult<object>> DeleteCopies(CancellationToken ct)
+    {
+        var rows = await db.PrivateInvites
+            .Where(i => i.SourceTemplateSlug != null && i.PaymentStatus != "paid" && !i.IsCustomerTemplate)
+            .ToListAsync(ct);
+        db.PrivateInvites.RemoveRange(rows);
+        await db.SaveChangesAsync(ct);
+        return Ok(new { deleted = rows.Count });
     }
 
     // GET /api/private-templates/mine/{slug}: the form (editable fields with their current values) for one copy.
@@ -325,8 +379,19 @@ public class PrivateTemplatesController(
             });
         }
 
+        var fontOptions = new List<PrivateTemplateFontOptionDto>();
+        foreach (var (id, name) in CustomFonts(root))
+        {
+            fontOptions.Add(new PrivateTemplateFontOptionDto { Value = "cf:" + id, Label = name, Uploaded = true });
+        }
+        foreach (var (value, label) in PrivateTemplateCatalog.BuiltInFonts)
+        {
+            fontOptions.Add(new PrivateTemplateFontOptionDto { Value = value, Label = label });
+        }
+
         return Ok(new PrivateTemplateCopyDto
         {
+            FontOptions = fontOptions,
             Slug = row.Slug,
             Title = row.Title,
             PaymentStatus = row.PaymentStatus,
@@ -365,6 +430,11 @@ public class PrivateTemplatesController(
             if (error is null && field.Type is "image" or "audio" && value.Length > 0 && !IsOwnStorageUrl(value))
             {
                 error = "Upload the file first.";
+            }
+            if (error is null && field.Type == "font" && value.StartsWith("cf:", StringComparison.Ordinal)
+                && !CustomFonts(root).Any(f => "cf:" + f.Id == value))
+            {
+                error = "Unknown font.";
             }
             if (error is not null)
             {

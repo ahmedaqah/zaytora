@@ -5,7 +5,17 @@ import { API_BASE_URL } from "@/lib/api/config";
 // may change; the customer starts a copy, edits only those fields, previews it watermarked and pays to unlock it.
 // While the "available to customers" switch is off every call below answers 404 to non-admins.
 
-export type TemplateFieldType = "text" | "textarea" | "datetime" | "phone" | "url" | "image" | "audio";
+export type TemplateFieldType =
+  | "text"
+  | "textarea"
+  | "datetime"
+  | "phone"
+  | "url"
+  | "image"
+  | "audio"
+  | "toggle" // a section switch: value "true" / "false"
+  | "font" // a font id: built-in key or "cf:<id>" of an uploaded one
+  | "color"; // #rrggbb
 
 export interface TemplateFieldCatalogItem {
   path: string;
@@ -28,7 +38,14 @@ export interface PrivateTemplateField extends TemplateFieldCatalogItem {
   value: string;
 }
 
+export interface PrivateTemplateFontOption {
+  value: string;
+  label: string;
+  uploaded: boolean;
+}
+
 export interface PrivateTemplateCopy {
+  fontOptions: PrivateTemplateFontOption[];
   slug: string;
   title: string;
   paymentStatus: "paid" | "unpaid" | "pending";
@@ -63,8 +80,18 @@ export function listPrivateTemplates() {
   return apiClient.get<PrivateTemplateCard[]>("/private-templates");
 }
 
-export function startPrivateTemplate(slug: string) {
-  return apiClient.post<{ slug: string }>(`/private-templates/start/${encodeURIComponent(slug)}`, {});
+// Choosing the same template again continues the user's unpaid copy; fresh = true drops it and starts a clean one.
+export function startPrivateTemplate(slug: string, fresh = false) {
+  return apiClient.post<{ slug: string }>(`/private-templates/start/${encodeURIComponent(slug)}${fresh ? "?fresh=true" : ""}`, {});
+}
+
+// Admin: unpaid trial copies (never templates, paid copies or other invitations).
+export function countPrivateTemplateCopies() {
+  return apiClient.get<{ count: number }>("/private-templates/admin/copies");
+}
+
+export function deletePrivateTemplateCopies() {
+  return apiClient.delete<{ deleted: number }>("/private-templates/admin/copies");
 }
 
 export function getPrivateTemplateCopy(slug: string) {

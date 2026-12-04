@@ -9,6 +9,8 @@ import { listPrivateInvites, uploadPrivateInviteMedia, type PrivateInviteDto } f
 import {
   createPrivatePreviewLink,
   getPrivateTemplatesSettings,
+  countPrivateTemplateCopies,
+  deletePrivateTemplateCopies,
   getTemplateFieldCatalog,
   markPrivateTemplate,
   setPrivateTemplatesPublic,
@@ -46,6 +48,12 @@ const COPY = {
     trialTitle: "جرّب كأنك زبون",
     trialHint: "تفتح صفحة الزبائن نفسها (/private-studio) وتمر بالخطوات نفسها: اختيار القالب، تعبئة الحقول، المعاينة، ثم الدفع.",
     trialOpen: "افتح تجربة الزبون",
+    copiesTitle: "نسخ التجربة غير المدفوعة",
+    copiesHint: "كل نسخة يبدأها زبون (أو أنت في التجربة) من قالب ولم تُدفع بعد. لا تظهر في قائمة الدعوات الخاصة. حذفها لا يمس القوالب ولا النسخ المدفوعة ولا أي دعوة أخرى.",
+    copiesCount: (n: number) => `عدد النسخ غير المدفوعة: ${n}`,
+    copiesDelete: "حذف نسخ التجربة غير المدفوعة",
+    copiesConfirm: (n: number) => `حذف ${n} نسخة غير مدفوعة نهائياً؟`,
+    copiesDone: (n: number) => `تم حذف ${n} نسخة`,
     errorGeneric: "حدث خطأ، حاول مرة أخرى.",
   },
   en: {
@@ -77,6 +85,12 @@ const COPY = {
     trialTitle: "Try it as a customer",
     trialHint: "Opens the customers' own page (/private-studio) with the same steps: pick a template, fill the fields, preview, pay.",
     trialOpen: "Open the customer experience",
+    copiesTitle: "Unpaid trial copies",
+    copiesHint: "Every copy a customer (or you, while testing) started from a template and has not paid for. They are not listed under private invitations. Deleting them never touches templates, paid copies or any other invitation.",
+    copiesCount: (n: number) => `Unpaid copies: ${n}`,
+    copiesDelete: "Delete unpaid trial copies",
+    copiesConfirm: (n: number) => `Permanently delete ${n} unpaid copies?`,
+    copiesDone: (n: number) => `Deleted ${n} copies`,
     errorGeneric: "Something went wrong, please try again.",
   },
 };
@@ -92,6 +106,8 @@ export default function AdminPrivateTemplatesPage() {
   const [error, setError] = useState<string | null>(null);
   const [savedSlug, setSavedSlug] = useState<string | null>(null);
   const [catalogError, setCatalogError] = useState(false);
+  const [copies, setCopies] = useState<number | null>(null);
+  const [copiesMsg, setCopiesMsg] = useState<string | null>(null);
   const [cover, setCover] = useState("");
   const [coverUploading, setCoverUploading] = useState(false);
   const coverInput = useRef<HTMLInputElement>(null);
@@ -106,6 +122,7 @@ export default function AdminPrivateTemplatesPage() {
   }, [t.errorGeneric]);
 
   useEffect(() => {
+    void countPrivateTemplateCopies().then((r) => setCopies(r.count)).catch(() => setCopies(null));
     void getPrivateTemplatesSettings().then((s) => setPublicEnabled(s.publicEnabled)).catch(() => setPublicEnabled(false));
     void reload();
   }, [reload]);
@@ -333,6 +350,32 @@ export default function AdminPrivateTemplatesPage() {
             )}
           </div>
         ))}
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-sm font-semibold text-foreground">{t.copiesTitle}</h2>
+        <p className="text-xs text-muted-foreground">{t.copiesHint}</p>
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-sm text-foreground">{copies === null ? "…" : t.copiesCount(copies)}</span>
+          <button
+            type="button"
+            disabled={!copies}
+            onClick={async () => {
+              if (!copies || !window.confirm(t.copiesConfirm(copies))) return;
+              try {
+                const { deleted } = await deletePrivateTemplateCopies();
+                setCopies(0);
+                setCopiesMsg(t.copiesDone(deleted));
+              } catch {
+                setCopiesMsg(t.errorGeneric);
+              }
+            }}
+            className="rounded-xl border border-border px-3 py-1.5 text-xs font-medium text-red-600 hover:border-red-400 disabled:opacity-40"
+          >
+            {t.copiesDelete}
+          </button>
+          {copiesMsg && <span className="text-xs text-muted-foreground">{copiesMsg}</span>}
+        </div>
       </section>
 
       <section className="space-y-3">

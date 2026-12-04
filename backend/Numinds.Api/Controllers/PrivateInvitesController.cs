@@ -62,8 +62,11 @@ public partial class PrivateInvitesController(
     [Authorize(Roles = Roles.Admin)]
     public async Task<ActionResult<IEnumerable<PrivateInviteDto>>> GetAll(CancellationToken cancellationToken)
     {
+        // Unpaid copies made from a customer template (the customer-templates trial) are drafts, not invitations: they would
+        // pile up here with every "choose". Every other row, including paid copies, is listed as before.
         var rows = await db.PrivateInvites.AsNoTracking()
             .Include(i => i.Owner)
+            .Where(i => i.SourceTemplateSlug == null || i.PaymentStatus == "paid")
             .OrderByDescending(i => i.UpdatedAt)
             .ToListAsync(cancellationToken);
         // The owner's e-mail is shown to admins only (GetBySlug below is public and never sets it).
@@ -456,7 +459,7 @@ public partial class PrivateInvitesController(
     // GET /api/private-invites/mine: the invitations handed over to the signed-in customer (read-only cards).
     [HttpGet("mine")]
     [Authorize]
-    public async Task<ActionResult<IEnumerable<OwnedPrivateInviteDto>>> GetMine(CancellationToken cancellationToken)
+    public async Task<ActionResult<IEnumerable<OwnedPrivateInviteDto>>> GetMine([FromQuery] string? scope, CancellationToken cancellationToken)
     {
         var userId = await CurrentUserIdAsync();
         if (userId is null)
@@ -467,6 +470,10 @@ public partial class PrivateInvitesController(
         var rows = await db.PrivateInvites.AsNoTracking()
             .Include(i => i.Rsvps)
             .Where(i => i.OwnerUserId == userId)
+            // default: real invitations (unpaid copies of a customer template are not); scope=drafts: only those copies
+            .Where(i => scope == "drafts"
+                ? i.SourceTemplateSlug != null && i.PaymentStatus != "paid"
+                : i.SourceTemplateSlug == null || i.PaymentStatus == "paid")
             .OrderByDescending(i => i.UpdatedAt)
             .ToListAsync(cancellationToken);
 

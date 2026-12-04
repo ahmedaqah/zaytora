@@ -149,6 +149,8 @@ export async function GET(request: Request, context: { params: Promise<{ slug: s
   // ?nocover=1 skips the opening cover, but only on a watermarked preview (the editor's "preview with cover" switch):
   // a real invitation always opens with its cover.
   const noCover = query.get("nocover") === "1";
+  // ?edit=1 turns on click-to-edit inside the customer studio's preview frame (nothing is saved by the page itself).
+  const editMode = query.get("edit") === "1";
   const apiUrl = `${API_BASE_URL}/private-invites/${slug}${pt ? `?pt=${encodeURIComponent(pt)}` : ""}`;
   let loaded: Config | null = null;
   let watermark = false;
@@ -194,7 +196,7 @@ export async function GET(request: Request, context: { params: Promise<{ slug: s
     : absoluteUrl(str(config.ogImage)) || absoluteUrl(str(media.bgPoster)) || absoluteUrl(str(media.coverPoster));
 
   // </script> and U+2028/9 inside inlined JSON would break the page.
-  const json = JSON.stringify({ config, watermark, skipCover: watermark && noCover })
+  const json = JSON.stringify({ config, watermark, skipCover: watermark && noCover, edit: editMode })
     .replace(/</g, "\\u003c")
     .replace(/\u2028/g, "\\u2028")
     .replace(/\u2029/g, "\\u2029");
@@ -226,5 +228,5 @@ ${image ? `<meta property="og:image" content="${esc(image)}">\n<meta property="o
 </body>
 </html>
 `;
-  return page(200, html, !watermark);
+  return page(200, html, !watermark && !editMode);
 }
