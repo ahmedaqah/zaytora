@@ -332,6 +332,7 @@ export interface InvitationSummaryDto {
   shareCode: string;
   status: string;
   isPaid: boolean;
+  isPaused?: boolean;
   hasPendingOrder: boolean;
   createdAt: string;
   eventDateTime?: string | null;

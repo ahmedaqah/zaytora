@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { LoaderIcon } from "@/components/icons";
+import { ApiError } from "@/lib/api/client";
 import { getInvitation } from "@/lib/services/invitations.service";
 import { getTemplates } from "@/lib/services/templates.service";
 import { buildMockInvitation } from "@/lib/mockInvitation";
@@ -31,6 +32,7 @@ export function PublicInvitationView() {
 
   const [invitation, setInvitation] = useState<InvitationDetail | null>(null);
   const [notFound, setNotFound] = useState(false);
+  const [paused, setPaused] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -39,8 +41,10 @@ export function PublicInvitationView() {
       .then((detail) => {
         if (!cancelled) setInvitation(detail);
       })
-      .catch(() => {
-        if (!cancelled) setNotFound(true);
+      .catch((error) => {
+        if (cancelled) return;
+        if (error instanceof ApiError && error.status === 423) setPaused(true);
+        else setNotFound(true);
       });
     return () => {
       cancelled = true;
@@ -63,6 +67,17 @@ export function PublicInvitationView() {
       cancelled = true;
     };
   }, [id, templateCode]);
+
+  // The API still returns a paused invitation to its owner and to admins (the studio needs it), so the shared link
+  // checks the flag too. ?preview=true (dashboard / studio) keeps showing the content to them.
+  if (paused || (invitation?.isPaused && !isPreview)) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-2 bg-[#f6efe2] px-6 text-center text-[#4a3b30]" dir="rtl">
+        <p className="text-xl">هذه الدعوة متوقفة مؤقتاً.</p>
+        <p className="opacity-75">يرجى المحاولة لاحقاً.</p>
+      </div>
+    );
+  }
 
   if ((!id && !templateCode) || notFound) {
     return (

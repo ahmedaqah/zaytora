@@ -29,6 +29,7 @@ import { useLanguage } from "@/context/LanguageContext";
 import { useAuth } from "@/context/AuthContext";
 import {
   adminDeleteInvitation,
+  adminSetInvitationPaused,
   createInvitationTransferLink,
   deleteInvitation,
   getInvitation,
@@ -58,6 +59,8 @@ interface BookingRow {
   // link — everything else is still a draft awaiting admin approval, so the
   // dashboard flags it rather than implying it's already shareable.
   isPaid: boolean;
+  // Switched off by an admin: guests see a "paused" notice.
+  isPaused: boolean;
   // A pending order still awaiting the admin's manual bank-transfer
   // confirmation -- deleting this draft now would orphan that order (its
   // InvitationId gets nulled out server-side), so the delete dialog warns
@@ -78,6 +81,10 @@ const ADMIN_COPY = {
     tableTitle: "الدعوات",
     total: "إجمالي الدعوات",
     empty: "لا توجد دعوات مطابقة",
+    pause: "إيقاف مؤقت",
+    resume: "إعادة التشغيل",
+    confirmPause: "إيقاف هذه الدعوة مؤقتاً؟ سيرى من يفتح رابطها رسالة توقف، ولا تُحذف أي بيانات، ويمكنك إعادة تشغيلها في أي وقت.",
+    pauseError: "تعذّر تغيير حالة الدعوة، حاول مجدداً.",
   },
   en: {
     title: "Active invitations",
@@ -86,6 +93,10 @@ const ADMIN_COPY = {
     tableTitle: "Invitations",
     total: "Total invitations",
     empty: "No matching invitations",
+    pause: "Pause",
+    resume: "Resume",
+    confirmPause: "Pause this invitation? Anyone opening its link will see a paused notice. Nothing is deleted and you can resume it any time.",
+    pauseError: "Couldn't change the invitation's state, please try again.",
   },
 };
 
@@ -120,6 +131,7 @@ const COPY = {
     },
     copyLinkPendingHint: "الرابط بيشتغل بس بعد موافقة الأدمن على الدعوة",
     draftBadge: "مسودة، بانتظار المراجعة",
+    pausedBadge: "موقوفة مؤقتاً",
     emptyState: "لا توجد دعوات مطابقة",
     noInvitationsYet: "لا توجد دعوات بعد.",
     createFirstLink: "ابدأ بإنشاء دعوتك الأولى",
@@ -155,6 +167,7 @@ const COPY = {
     },
     copyLinkPendingHint: "The link only works once an admin approves this invitation",
     draftBadge: "Draft, awaiting review",
+    pausedBadge: "Paused",
     emptyState: "No matching invitations",
     noInvitationsYet: "No invitations yet.",
     createFirstLink: "Start creating your first invitation",
@@ -244,6 +257,7 @@ function BookingCard({
   onOpenQr,
   onCopyLink,
   onHandoff,
+  pauseControl,
 }: {
   booking: BookingRow;
   language: "ar" | "en";
@@ -265,6 +279,8 @@ function BookingCard({
   onOpenQr: (row: BookingRow) => void;
   onCopyLink: (row: BookingRow) => void;
   onHandoff: (row: BookingRow) => void;
+  // Only passed by the admin section: customers can see the state but not change it.
+  pauseControl?: { label: string; busy: boolean; onToggle: (row: BookingRow) => void };
 }) {
   return (
     <motion.div
@@ -278,6 +294,11 @@ function BookingCard({
           {!booking.isPaid && (
             <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium text-amber-600 dark:text-amber-400">
               {t.draftBadge}
+            </span>
+          )}
+          {booking.isPaused && (
+            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
+              {t.pausedBadge}
             </span>
           )}
         </p>
@@ -411,6 +432,22 @@ function BookingCard({
             )}
           </button>
         )}
+        {pauseControl && (
+          <button
+            type="button"
+            onClick={() => pauseControl.onToggle(booking)}
+            disabled={pauseControl.busy}
+            className={cn(
+              "ms-2 inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-60",
+              booking.isPaused
+                ? "bg-emerald-600 text-white hover:bg-emerald-700"
+                : "border border-border text-foreground hover:border-gold"
+            )}
+          >
+            {pauseControl.busy && <LoaderIcon className="size-3.5 animate-spin" />}
+            {pauseControl.label}
+          </button>
+        )}
         <button
           type="button"
           onClick={() => onDelete(booking)}
@@ -482,6 +519,7 @@ export function DashboardView({ adminMode = false }: { adminMode?: boolean } = {
           qrEnabled: s.qrEnabled ?? false,
           names: [s.firstName, s.secondName].filter(Boolean).join(" & ") || t.untitled,
           isPaid: s.isPaid,
+          isPaused: s.isPaused ?? false,
           hasPendingOrder: s.hasPendingOrder,
         }))
       );
@@ -555,6 +593,23 @@ export function DashboardView({ adminMode = false }: { adminMode?: boolean } = {
       // Deleted the last card on a later page: step back (or reload this page).
       if (bookings.length <= 1 && page > 1) setPage(page - 1);
       else loadBookings();
+    }
+  }
+
+  const [pausingId, setPausingId] = useState<string | null>(null);
+
+  async function togglePause(row: BookingRow) {
+    const paused = !row.isPaused;
+    if (paused && !window.confirm(adminT.confirmPause)) return;
+    setPausingId(row.id);
+    try {
+      await adminSetInvitationPaused(row.id, paused);
+      setBookings((rows) => rows.map((b) => (b.id === row.id ? { ...b, isPaused: paused } : b)));
+    } catch (error) {
+      console.error("[dashboard] failed to pause/resume invitation:", error);
+      window.alert(adminT.pauseError);
+    } finally {
+      setPausingId(null);
     }
   }
 
@@ -760,6 +815,15 @@ export function DashboardView({ adminMode = false }: { adminMode?: boolean } = {
             onOpenQr={setQrRow}
             onCopyLink={copyLink}
             onHandoff={handleHandoff}
+            pauseControl={
+              adminMode
+                ? {
+                    label: booking.isPaused ? adminT.resume : adminT.pause,
+                    busy: pausingId === booking.id,
+                    onToggle: togglePause,
+                  }
+                : undefined
+            }
           />
         ))}
 

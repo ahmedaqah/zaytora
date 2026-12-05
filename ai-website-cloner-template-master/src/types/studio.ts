@@ -28,6 +28,8 @@ export interface WishlistItem {
 export interface InvitationDetail {
   id: string;
   status: string;
+  // Switched off by an admin (read-only here).
+  isPaused?: boolean;
   editUrl: string;
   templateId?: string | null;
   createdAt: string;

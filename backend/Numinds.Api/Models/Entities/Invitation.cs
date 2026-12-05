@@ -20,6 +20,11 @@ public class Invitation
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 
+    // Temporarily switched off by an admin (POST /api/invitations/admin/{id}/pause): guests see a "paused" notice and
+    // nothing new is accepted. Separate from Status, so switching it back on restores the invitation exactly as it was.
+    // Not part of UpdateInvitationRequest: the owner cannot change it.
+    public bool IsPaused { get; set; }
+
     public List<RsvpResponse> Responses { get; set; } = [];
     public List<CapturedPhoto> CapturedPhotos { get; set; } = [];
 
