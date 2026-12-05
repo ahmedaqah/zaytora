@@ -7,6 +7,7 @@ public class InvitationDetailDto
 {
     public string Id { get; set; } = string.Empty;
     public string Status { get; set; } = string.Empty;
+    public bool IsPaused { get; set; }
     public string EditUrl { get; set; } = string.Empty;
     public string? TemplateId { get; set; }
     public DateTime CreatedAt { get; set; }

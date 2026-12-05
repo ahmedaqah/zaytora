@@ -542,6 +542,9 @@ namespace Numinds.Api.Migrations
                     b.Property<bool>("IsCoupleEvent")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("IsPaused")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Language")
                         .HasColumnType("text");
 

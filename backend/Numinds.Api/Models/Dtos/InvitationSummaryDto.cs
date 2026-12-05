@@ -13,6 +13,7 @@ public class InvitationSummaryDto
     // see InvitationsController.ShareRedirect.
     public string ShareCode { get; set; } = string.Empty;
     public string Status { get; set; } = string.Empty;
+    public bool IsPaused { get; set; }
     public bool IsPaid { get; set; }
     // True when an Order for this invitation is still awaiting the admin's
     // manual bank-transfer confirmation -- lets the dashboard warn before a
@@ -71,4 +72,10 @@ public class AdminInvitationListDto
 {
     public List<AdminInvitationSummaryDto> Items { get; set; } = [];
     public int TotalCount { get; set; }
+}
+
+// POST /api/invitations/admin/{id}/pause (admin)
+public class InvitationPauseRequest
+{
+    public bool Paused { get; set; }
 }

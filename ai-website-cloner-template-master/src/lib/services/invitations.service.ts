@@ -54,6 +54,11 @@ export function adminDeleteInvitation(id: string) {
   return apiClient.delete<void>(`/invitations/admin/${id}`);
 }
 
+// Admin only -- switches an invitation off (guests see a "paused" notice) or back on.
+export function adminSetInvitationPaused(id: string, paused: boolean) {
+  return apiClient.post<{ paused: boolean }>(`/invitations/admin/${id}/pause`, { paused });
+}
+
 // Admin only -- generates a one-time link that hands this invitation off to
 // whichever account opens and claims it (see claimInvitationTransfer).
 export function createInvitationTransferLink(id: string) {

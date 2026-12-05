@@ -229,6 +229,7 @@ public class InvitationsController(
                 ShareCode = invitation.ShareCode!,
                 Status = invitation.Status,
                 IsPaid = invitation.Status is "paid" or "shared",
+                IsPaused = invitation.IsPaused,
                 CreatedAt = invitation.CreatedAt,
                 EventDateTime = invitation.EventDateTime,
                 ResponseCount = invitation.Responses.Count,
@@ -293,6 +294,7 @@ public class InvitationsController(
             {
                 i.Id,
                 i.Status,
+                i.IsPaused,
                 i.Language,
                 i.FirstName,
                 i.SecondName,
@@ -311,6 +313,7 @@ public class InvitationsController(
         {
             Id = row.Id,
             Status = row.Status,
+            IsPaused = row.IsPaused,
             Language = row.Language,
             FirstName = row.FirstName,
             SecondName = row.SecondName,
@@ -346,6 +349,16 @@ public class InvitationsController(
         if (invitation is null || !IsPubliclyVisible(invitation.Invitation))
         {
             return Content("<!doctype html><meta charset=\"utf-8\"><title>ZAYTORA</title>", "text/html");
+        }
+
+        // Paused: no names or cover in the preview; a visitor is still sent on to the page, which shows the notice.
+        if (invitation.Invitation.IsPaused)
+        {
+            var pausedDestination = $"{FrontendBaseUrl}/invitationpublic?id={invitation.Invitation.Id}";
+            Response.Headers.CacheControl = "no-store";
+            return Content(
+                $"<!doctype html><meta charset=\"utf-8\"><title>ZAYTORA</title><script>location.replace({JsonSerializer.Serialize(pausedDestination)});</script>",
+                "text/html");
         }
 
         var isEn = invitation.Invitation.Language == "en";
@@ -430,7 +443,7 @@ public class InvitationsController(
     public async Task<IActionResult> ShareCoverImage(string code, CancellationToken cancellationToken)
     {
         var invitation = await LoadShareInfoAsync(code, cancellationToken);
-        if (invitation is null || !IsPubliclyVisible(invitation.Invitation))
+        if (invitation is null || !IsPubliclyVisible(invitation.Invitation) || invitation.Invitation.IsPaused)
         {
             return NotFound();
         }
@@ -587,6 +600,7 @@ public class InvitationsController(
                 i.Status,
                 i.CreatedAt,
                 i.EventDateTime,
+                i.IsPaused,
                 ResponseCount = i.Responses.Count,
                 i.EnableQrEntry,
                 i.FirstName,
@@ -627,6 +641,7 @@ public class InvitationsController(
                 ShareCode = r.ShareCode ?? "",
                 Status = r.Status,
                 IsPaid = r.Status is "paid" or "shared",
+                IsPaused = r.IsPaused,
                 HasPendingOrder = r.HasPendingOrder,
                 CreatedAt = r.CreatedAt,
                 EventDateTime = r.EventDateTime,
@@ -648,6 +663,18 @@ public class InvitationsController(
     {
         public Guid Id { get; set; }
         public int Count { get; set; }
+    }
+
+    // POST /api/invitations/admin/{id}/pause: admin switches an invitation off / on. Only the flag changes, and with a
+    // set-based UPDATE so a bloated legacy row is never loaded.
+    [HttpPost("admin/{id:guid}/pause")]
+    [Authorize(Roles = Roles.Admin)]
+    public async Task<IActionResult> AdminSetPaused(Guid id, [FromBody] InvitationPauseRequest request, CancellationToken cancellationToken)
+    {
+        var updated = await db.Invitations
+            .Where(i => i.Id == id)
+            .ExecuteUpdateAsync(s => s.SetProperty(i => i.IsPaused, request.Paused), cancellationToken);
+        return updated == 0 ? NotFound() : Ok(new { paused = request.Paused });
     }
 
     // DELETE /api/invitations/admin/{id}
@@ -731,13 +758,18 @@ public class InvitationsController(
             return NotFound();
         }
 
-        if (!IsPubliclyVisible(invitation))
+        if (!IsPubliclyVisible(invitation) || invitation.IsPaused)
         {
             var userId = await GetCurrentUserIdAsync();
             var isOwner = OwnsInvitation(invitation, userId);
             var isAdmin = User.IsInRole(Roles.Admin);
             if (!isOwner && !isAdmin)
             {
+                // 423 Locked: a guest of a paused invitation gets none of its content.
+                if (IsPubliclyVisible(invitation))
+                {
+                    return StatusCode(StatusCodes.Status423Locked, new { title = "This invitation is paused." });
+                }
                 return NotFound();
             }
         }
@@ -1181,6 +1213,11 @@ public class InvitationsController(
             return NotFound();
         }
 
+        if (invitation.IsPaused)
+        {
+            return StatusCode(StatusCodes.Status423Locked, new { title = "This invitation is paused." });
+        }
+
         // Same "confirmed guests" counting as RsvpAttendingCount in
         // ToDetailDto below: Attending != false counts (an unasked/null
         // attendance is treated as attending), falling back to 1 per
@@ -1314,7 +1351,7 @@ public class InvitationsController(
         CancellationToken cancellationToken)
     {
         var invitation = await db.Invitations.FirstOrDefaultAsync(i => i.Id == id, cancellationToken);
-        if (invitation is null || !IsPubliclyVisible(invitation) || invitation.HideCameraButton)
+        if (invitation is null || !IsPubliclyVisible(invitation) || invitation.IsPaused || invitation.HideCameraButton)
         {
             return NotFound();
         }
@@ -1512,6 +1549,7 @@ public class InvitationsController(
     {
         Id = invitation.Id.ToString(),
         Status = invitation.Status,
+        IsPaused = invitation.IsPaused,
         EditUrl = $"/studio?invitationId={invitation.Id}",
         TemplateId = invitation.TemplateId?.ToString(),
         CreatedAt = invitation.CreatedAt,
