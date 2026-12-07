@@ -477,6 +477,13 @@ public partial class PrivateInvitesController(
             .OrderByDescending(i => i.UpdatedAt)
             .ToListAsync(cancellationToken);
 
+        var ownedIds = rows.Select(r => r.Id).ToList();
+        var bookCounts = await db.PrivateInviteBookReservations.AsNoTracking()
+            .Where(b => ownedIds.Contains(b.PrivateInviteId))
+            .GroupBy(b => b.PrivateInviteId)
+            .Select(g => new { Id = g.Key, N = g.Count() })
+            .ToDictionaryAsync(x => x.Id, x => x.N, cancellationToken);
+
         var result = new List<OwnedPrivateInviteDto>();
         foreach (var r in rows)
         {
@@ -509,6 +516,8 @@ public partial class PrivateInvitesController(
                 ResponsesCount = r.Rsvps.Count,
                 AttendingCount = AttendingHeads(r.Rsvps),
                 DeclinedCount = r.Rsvps.Count(x => x.Attending == false),
+                BookReserve = ReadBookReserveEnabled(r.ConfigJson),
+                BookReservationsCount = bookCounts.TryGetValue(r.Id, out var bookN) ? bookN : 0,
                 IsPaused = r.IsPaused,
                 PaymentStatus = r.PaymentStatus,
                 UpdatedAt = r.UpdatedAt,
@@ -669,6 +678,119 @@ public partial class PrivateInvitesController(
         }
 
         notifier.NotifyReply($"pi:{row.Slug}", row.Title, $"{name}: {(request.Attending == false ? "اعتذار" : "حضور")}");
+        return NoContent();
+    }
+
+    // ---- Book-copy reservations (book-launch invitations): config.bookReserve.enabled, off unless the admin turns it on ----
+    private const int MaxBookReservationsPerInvite = 2000;
+
+    private static bool ReadBookReserveEnabled(string configJson)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(configJson);
+            return doc.RootElement.ValueKind == JsonValueKind.Object
+                && doc.RootElement.TryGetProperty("bookReserve", out var br) && br.ValueKind == JsonValueKind.Object
+                && br.TryGetProperty("enabled", out var en) && en.ValueKind == JsonValueKind.True;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
+    // GET /api/private-invites/{slug}/book-reservations: every request, newest first (owner / admin).
+    [HttpGet("{slug}/book-reservations")]
+    [Authorize]
+    public async Task<ActionResult<List<PrivateInviteBookReservationDto>>> ListBookReservations(string slug, CancellationToken cancellationToken)
+    {
+        var row = await LoadForOwnerAsync(slug, cancellationToken);
+        if (row is null) return NotFound();
+
+        var rows = await db.PrivateInviteBookReservations.AsNoTracking()
+            .Where(r => r.PrivateInviteId == row.Id)
+            .OrderByDescending(r => r.CreatedAt)
+            .ToListAsync(cancellationToken);
+        return Ok(rows.Select(r => new PrivateInviteBookReservationDto
+        {
+            Id = r.Id.ToString(),
+            GuestName = r.GuestName,
+            Phone = r.Phone,
+            Copies = r.Copies,
+            Note = r.Note,
+            CreatedAt = r.CreatedAt,
+        }).ToList());
+    }
+
+    // DELETE /api/private-invites/{slug}/book-reservations/{id}: remove one request (spam / test).
+    [HttpDelete("{slug}/book-reservations/{reservationId:guid}")]
+    [Authorize]
+    public async Task<IActionResult> DeleteBookReservation(string slug, Guid reservationId, CancellationToken cancellationToken)
+    {
+        var row = await LoadForOwnerAsync(slug, cancellationToken);
+        if (row is null) return NotFound();
+
+        var reservation = await db.PrivateInviteBookReservations.FirstOrDefaultAsync(
+            r => r.Id == reservationId && r.PrivateInviteId == row.Id, cancellationToken);
+        if (reservation is null) return NotFound();
+        db.PrivateInviteBookReservations.Remove(reservation);
+        await db.SaveChangesAsync(cancellationToken);
+        return NoContent();
+    }
+
+    // POST /api/private-invites/{slug}/book-reservations (anonymous, from the guest's invitation page). Only invitations
+    // whose config says bookReserve.enabled == true accept requests; every other one answers 404 as if the route did not exist.
+    [HttpPost("{slug}/book-reservations")]
+    public async Task<IActionResult> SubmitBookReservation(
+        string slug,
+        [FromBody] PrivateInviteBookReservationRequest request,
+        CancellationToken cancellationToken)
+    {
+        var row = await db.PrivateInvites.AsNoTracking().FirstOrDefaultAsync(i => i.Slug == slug, cancellationToken);
+        if (row is null || row.IsPaused || IsGated(row) || !ReadBookReserveEnabled(row.ConfigJson))
+        {
+            return NotFound();
+        }
+
+        var name = (request.GuestName ?? string.Empty).Trim();
+        if (name.Length == 0)
+        {
+            return BadRequest(new { message = "Name is required." });
+        }
+        if (name.Length > 128) name = name[..128];
+
+        var phone = string.IsNullOrWhiteSpace(request.Phone) ? null : request.Phone.Trim();
+        if (phone is { Length: > 32 }) phone = phone[..32];
+        var note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
+        if (note is { Length: > 500 }) note = note[..500];
+        var copies = Math.Clamp(request.Copies ?? 1, 1, 20);
+
+        var total = await db.PrivateInviteBookReservations.CountAsync(r => r.PrivateInviteId == row.Id, cancellationToken);
+        if (total >= MaxBookReservationsPerInvite)
+        {
+            return StatusCode(StatusCodes.Status429TooManyRequests, new { message = "Too many requests." });
+        }
+
+        // A double tap / retry must not create two rows: same name, phone and copies within two minutes is one request.
+        var since = DateTime.UtcNow.AddMinutes(-2);
+        var duplicate = await db.PrivateInviteBookReservations.AnyAsync(
+            r => r.PrivateInviteId == row.Id && r.GuestName == name && r.Phone == phone && r.Copies == copies && r.CreatedAt > since,
+            cancellationToken);
+        if (duplicate) return NoContent();
+
+        db.PrivateInviteBookReservations.Add(new PrivateInviteBookReservation
+        {
+            Id = Guid.NewGuid(),
+            PrivateInviteId = row.Id,
+            GuestName = name,
+            Phone = phone,
+            Copies = copies,
+            Note = note,
+            CreatedAt = DateTime.UtcNow,
+        });
+        await db.SaveChangesAsync(cancellationToken);
+
+        notifier.NotifyReply($"pib:{row.Slug}", row.Title, $"{name}: حجز {copies} نسخة");
         return NoContent();
     }
 

@@ -467,8 +467,8 @@
   }
   /* order of the sections that follow the first card (layout.order): move each one up or down */
   function sectionOrderPanel() {
-    var L = state.cfg.layout, NAMES = { countdown: 'العدّ التنازلي', schedule: 'برنامج الحفل', location: 'الموقع', notes: 'التعليمات', rsvp: 'تأكيد الحضور', closing: 'بطاقة / ورقة الختام' };
-    var KEYS = ['countdown', 'schedule', 'location', 'notes', 'rsvp', 'closing'];
+    var L = state.cfg.layout, NAMES = { countdown: 'العدّ التنازلي', schedule: 'برنامج الحفل', location: 'الموقع', notes: 'التعليمات', book: 'حجز نسخة من الكتاب', rsvp: 'تأكيد الحضور', closing: 'بطاقة / ورقة الختام' };
+    var KEYS = ['countdown', 'schedule', 'location', 'notes', 'book', 'rsvp', 'closing'];
     var cur = (Array.isArray(L.order) ? L.order : []).filter(function (k, i, a) { return KEYS.indexOf(k) >= 0 && a.indexOf(k) === i; });
     KEYS.forEach(function (k) { if (cur.indexOf(k) < 0) cur.push(k); });
     L.order = cur;
@@ -539,6 +539,22 @@
         num('أقل ارتفاع للصفحة (٪ من ارتفاع الشاشة، 0 = تلقائي)', base + 'h', 0, 300, 10),
         itemText(it, 'btnLabel', 'نص الزر (اختياري)', cb), wrap('رابط الزر', bind(el('input', { type: 'text', dir: 'ltr', placeholder: 'https://' }), base + 'btnUrl'))];
     }, { id: '', title: 'صفحة جديدة', sub: '', text: '', after: 'rsvp', h: 0, btnLabel: '', btnUrl: '' }, '+ إضافة صفحة'));
+    return box;
+  }
+  /* royal / swans / classic: extra free pages (cfg.pages) placed after any section */
+  var X_AFTER = [['top', 'قبل كل الأقسام (بعد الغلاف)'], ['countdown', 'بعد العدّ التنازلي'], ['schedule', 'بعد برنامج الحفل'], ['location', 'بعد الموقع'], ['notes', 'بعد التعليمات'], ['book', 'بعد حجز الكتاب'], ['rsvp', 'بعد تأكيد الحضور'], ['closing', 'بعد الختام']];
+  function xPagesPanel() {
+    var cfg = state.cfg; if (!Array.isArray(cfg.pages)) cfg.pages = [];
+    var box = el('div', { class: 'sec', style: 'padding:0' }, [el('p', { class: 'hint', text: 'أضف أقسام وصفحات جديدة بعنوان ونص وصورة وزر، وحدّد مكانها بين أقسام الدعوة. تأخذ ورق الدعوة نفسه.' })]);
+    box.appendChild(repeater('pages', function (it, cb) {
+      var i = cfg.pages.indexOf(it), base = 'pages.' + i + '.';
+      if (!it.id) { it.id = 'pg'; for (var q = 0; q < 6; q++) it.id += String.fromCharCode(97 + Math.floor(Math.random() * 26)); }
+      var a = el('select', {}, X_AFTER.map(function (o) { return el('option', { value: o[0], text: o[1] }); })); a.value = it.after || 'rsvp';
+      a.addEventListener('input', function () { it.after = a.value; cb(); });
+      return [wrap('مكان القسم في الدعوة', a), itemText(it, 'title', 'عنوان القسم', cb), itemText(it, 'sub', 'عبارة صغيرة تحت العنوان', cb), itemText(it, 'text', 'النص', cb, true),
+        assetField('صورة داخل القسم (اختياري)', base + 'img'),
+        itemText(it, 'btnLabel', 'نص الزر (اختياري)', cb), wrap('رابط الزر', bind(el('input', { type: 'text', dir: 'ltr', placeholder: 'https://' }), base + 'btnUrl'))];
+    }, { id: '', title: 'قسم جديد', sub: '', text: '', after: 'rsvp', btnLabel: '', btnUrl: '' }, '+ إضافة قسم'));
     return box;
   }
   function royalPanels() {
@@ -758,6 +774,21 @@
         return [wrap('الأيقونة', sel), itemText(it, 'text', 'النص', cb, true)];
       }, { icon: 'info', text: '' }, '+ إضافة تعليمة')
     ]));
+
+    /* 6-ب book-copy reservation (off by default) */
+    if (!get(state.cfg, 'bookReserve') || typeof state.cfg.bookReserve !== 'object') set(state.cfg, 'bookReserve', { enabled: false, title: 'احجز نسختك', bookTitle: '', intro: '', img: '', maxCopies: 5, nameLabel: 'الاسم', phoneLabel: 'رقم الهاتف', copiesLabel: 'عدد النسخ', noteLabel: 'ملاحظة (اختياري)', button: 'تأكيد الحجز', nameError: 'اكتب اسمك أولاً.', sendError: 'تعذّر إرسال الطلب، حاول مرة أخرى.', thanks: 'شكراً {name}، تم تسجيل حجزك.' });
+    F.appendChild(section('6-ب) حجز نسخة من الكتاب (مطفأ افتراضياً)', [
+      check('تفعيل قسم حجز نسخة من الكتاب', 'bookReserve.enabled'),
+      el('p', { class: 'hint', text: 'تُحفظ طلبات الحجز داخل الموقع وتظهر لصاحب الدعوة في لوحته. لا يعمل إلا في الدعوة المحفوظة (لا في المعاينة).' }),
+      text('عنوان القسم', 'bookReserve.title'), text('اسم الكتاب', 'bookReserve.bookTitle'), area('نص تمهيدي', 'bookReserve.intro', '', 2),
+      assetField('صورة غلاف الكتاب (اختياري)', 'bookReserve.img'),
+      num('أكبر عدد نسخ في القائمة', 'bookReserve.maxCopies', 1, 20),
+      text('تسمية الاسم', 'bookReserve.nameLabel'), text('تسمية رقم الهاتف', 'bookReserve.phoneLabel'), text('تسمية عدد النسخ', 'bookReserve.copiesLabel'), text('تسمية الملاحظة', 'bookReserve.noteLabel'),
+      text('نص الزر', 'bookReserve.button'), text('تنبيه نسيان الاسم', 'bookReserve.nameError'), text('تنبيه تعذّر الإرسال', 'bookReserve.sendError'), text('شكر بعد الحجز', 'bookReserve.thanks', 'استخدم {name} لاسم الضيف.')
+    ]));
+
+    /* extra sections for the royal / swans / classic looks (the ivory look has its own pages panel above) */
+    if (state.cfg.layout.mode !== 'ivory') F.appendChild(section('6-ج) أقسام وصفحات إضافية', [xPagesPanel()]));
 
     /* 7 rsvp */
     F.appendChild(section('7) تأكيد الحضور', [

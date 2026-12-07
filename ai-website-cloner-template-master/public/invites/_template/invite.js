@@ -42,6 +42,13 @@
       msgGuests: 'عدد الحضور', msgNote: 'كلمة',
       hideTitle: false, hideIntro: false, hideName: false, hideAttendLabel: false, hideAttend: false, hideNote: false
     },
+    bookReserve: {
+      enabled: false, title: 'احجز نسختك', bookTitle: '', intro: '', img: '', maxCopies: 5,
+      nameLabel: 'الاسم', phoneLabel: 'رقم الهاتف', copiesLabel: 'عدد النسخ', noteLabel: 'ملاحظة (اختياري)',
+      button: 'تأكيد الحجز', nameError: 'اكتب اسمك أولاً.', sendError: 'تعذّر إرسال الطلب، حاول مرة أخرى.',
+      thanks: 'شكراً {name}، تم تسجيل حجزك.'
+    },
+    pages: [],
     closing: { latin: '', text: '', sign: '', textScale: 1, textX: 0, textY: 0, card: { enabled: false, font: '', frame: '', letter: '', letterX: 50, letterY: 21.6, letterSize: 1, img: '', imgX: 50, imgY: 21.6, imgW: 22, name1: '', name2: '', amp: '&', date: '', color: '#a8832f', texts: [] } },
     footer: '',
     layout: { mode: 'classic', order: [] },
@@ -346,7 +353,7 @@
   /* first card date: 'ltr' = read from left to right (day on the left), otherwise untouched */
   function dateDir(c) { return c.hero && c.hero.dateDir === 'ltr' ? ' dir="ltr" style="unicode-bidi:isolate;direction:ltr"' : ''; }
   /* order of the sections after the first card (layout.order); anything missing keeps its usual place after the listed ones */
-  var SEC_KEYS = ['countdown', 'details', 'schedule', 'location', 'notes', 'rsvp', 'closing'];
+  var SEC_KEYS = ['countdown', 'details', 'schedule', 'location', 'notes', 'book', 'rsvp', 'closing'];
   function secOrder(c) {
     var o = (c.layout && Array.isArray(c.layout.order) ? c.layout.order : []).filter(function (k, i, a) { return SEC_KEYS.indexOf(k) >= 0 && a.indexOf(k) === i; });
     SEC_KEYS.forEach(function (k) { if (o.indexOf(k) < 0) o.push(k); });
@@ -385,6 +392,33 @@
 
 
   /* RSVP form fields: every element can be hidden on its own (rsvp.hide*). With nothing hidden the markup is the original. */
+  /* book-copy reservation section (bookReserve.enabled, off by default): a small form whose requests are kept on the site */
+  function bookInner(c) {
+    var B = c.bookReserve, max = Math.max(1, Math.min(20, parseInt(B.maxCopies, 10) || 5)), opt = '';
+    for (var i = 1; i <= max; i++) opt += '<option>' + i + '</option>';
+    return (B.img ? '<img class="bk-img" src="' + esc(resolve(B.img)) + '" alt="" draggable="false" style="display:block;max-width:60%;max-height:240px;margin:0 auto 14px;border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.25)">' : '') +
+      (B.bookTitle ? '<p class="venue" style="text-align:center">' + esc(B.bookTitle) + '</p>' : '') +
+      (B.intro ? '<p class="note">' + nl(B.intro) + '</p>' : '') +
+      '<form id="bookres" novalidate>' +
+      '<div><label for="bk-name">' + esc(B.nameLabel) + '</label><input type="text" id="bk-name" autocomplete="name" required></div>' +
+      '<div><label for="bk-phone">' + esc(B.phoneLabel) + '</label><input type="tel" id="bk-phone" autocomplete="tel" inputmode="tel" dir="ltr"></div>' +
+      '<div><label for="bk-copies">' + esc(B.copiesLabel) + '</label><select id="bk-copies">' + opt + '</select></div>' +
+      '<div><label for="bk-note">' + esc(B.noteLabel) + '</label><textarea id="bk-note" rows="2"></textarea></div>' +
+      '<button class="btn gold" type="submit" style="align-self:center">' + esc(B.button) + '</button>' +
+      '<p id="bk-err" role="alert" style="color:#8a2b1a;text-align:center;font-size:17px" hidden>' + esc(B.nameError) + '</p></form>' +
+      '<p class="thanks" id="bk-thanks" hidden></p>';
+  }
+  /* extra free pages for the royal / swans / classic looks (c.pages): title, text, picture, button, placed after a section */
+  function xPageInner(p) {
+    var img = p.img ? resolve(p.img) : '';
+    return (img ? '<img class="ivpimg" alt="" src="' + esc(img) + '" style="display:block;max-width:100%;margin:0 auto 12px">' : '') +
+      (p.sub ? '<p class="sub">' + esc(p.sub) + '</p>' : '') +
+      (p.text ? '<p class="note">' + nl(p.text) + '</p>' : '') +
+      (p.btnLabel && /^https?:\/\//i.test(p.btnUrl || '') ? '<a class="btn" href="' + esc(p.btnUrl) + '" target="_blank" rel="noopener">' + esc(p.btnLabel) + '</a>' : '');
+  }
+  function xPagesAfter(c, key, make) {
+    return (Array.isArray(c.pages) ? c.pages : []).filter(function (p) { return p && (p.title || p.text || p.img) && (p.after || 'rsvp') === key; }).map(make).join('');
+  }
   function rsvpFormHtml(R, opt) {
     var h = '';
     var site = R.mode === 'site';
@@ -617,9 +651,14 @@
         '<p class="thanks" id="thanks" hidden></p>' +
         '<div class="cta" id="cta" hidden><p>' + esc(c.ui.ctaText) + '</p><a class="credit" href="https://www.zaytorainvites.com/" target="_blank" rel="noopener">MADE BY ZAYTORA</a></div><!--SWAN-->', FL, CP);
     }
+    if (c.bookReserve && c.bookReserve.enabled) {
+      PT.book = swSec('book', kinds.rsvp, c.bookReserve.title, ['rz-tl'], swTitle('book', c.bookReserve.title) + bookInner(c) + '<!--SWAN-->', FL, CP);
+    }
+    var swPage = function (p) { return swSec('xp-' + String(p.id || '').replace(/[^a-z0-9-]/gi, ''), kinds.rsvp, p.title || '', ['rz-tl'], (p.title ? swTitle('xp', p.title) : '') + xPageInner(p) + '<!--SWAN-->', FL, CP); };
     var CL = c.closing, names = c.hero.name1 + (c.hero.name2 ? ' ' + c.hero.name2 : '');
     PT.closing = '<section class="paper sec-closing" aria-label="' + esc(CL.sign || names) + '">' + cardHtml(CL.card && CL.card.enabled ? CL.card : { name1: c.hero.name1, name2: c.hero.name2, amp: '&', date: '' }, FL, start, dateText, CL) + '</section>';
-    secOrder(c).forEach(function (k) { h += PT[k] || ''; });
+    h += xPagesAfter(c, 'top', swPage);
+    secOrder(c).forEach(function (k) { h += (PT[k] || '') + xPagesAfter(c, k, swPage); });
     return h;
   }
   function swansShare(c, names) {
@@ -828,6 +867,11 @@
         }).join('') + '</div>' + decoBottom('notes') + '</section>';
     }
 
+    /* book-copy reservation */
+    if (c.bookReserve && c.bookReserve.enabled) {
+      PT.book = '<section class="' + SEC + '" aria-label="' + esc(c.bookReserve.title) + '">' + decoTop('book', FL) + title(c.bookReserve.title) + bookInner(c) + decoBottom('book') + '</section>';
+    }
+
     /* rsvp */
     if (R.enabled) {
       var max = Math.max(1, Math.min(30, parseInt(R.maxGuests, 10) || 6)), opt = '';
@@ -851,7 +895,9 @@
           (CL.sign ? '<p class="sign"' + ZA('closing.sign') + '>' + esc(CL.sign) + '</p>' : '');
         return T.on && inner ? '<div class="cl-txt" style="--ctx:' + T.x + ';--cty:' + T.y + ';--csc:' + T.sc + '">' + inner + '</div>' : inner;
       })() + decoBottom('closing') + '<div class="closing-space"></div></section>';
-    secOrder(c).forEach(function (k) { h += ivory ? ivSec(PT[k] || '', k) + ivPagesAfter(c, k) : (PT[k] || ''); });
+    var xPage = function (p) { return '<section class="' + SEC + ' sec-xp" aria-label="' + esc(p.title || '') + '">' + decoTop('xp', FL) + (p.title ? title(p.title) : '') + xPageInner(p) + decoBottom('xp') + '</section>'; };
+    if (!ivory) h += xPagesAfter(c, 'top', xPage);
+    secOrder(c).forEach(function (k) { h += ivory ? ivSec(PT[k] || '', k) + ivPagesAfter(c, k) : (PT[k] || '') + xPagesAfter(c, k, xPage); });
     if (royal) { if (paperStyle(c.royal) !== 'columns') h = h.slice(0, secAt) + cardify(h.slice(secAt)); h += sheetClose(c); }
     }
     /* "MADE BY ZAYTORA" always closes the page and links to the site's home page. It does not depend on the stored
@@ -1266,6 +1312,29 @@
       fetch('/invites/p/' + m[1] + '/wishes').then(function (r) { return r.ok ? r.json() : []; }).then(paint).catch(function () { /* the page stays without the section */ });
     };
     loadWishes();
+
+    /* book-copy reservation: the request is kept on the site (same-origin proxy of the API) */
+    var bform = $('bookres');
+    if (bform) {
+      var B = c.bookReserve;
+      on(bform, 'submit', function (e) {
+        e.preventDefault();
+        var bn = $('bk-name').value.trim(), berr = $('bk-err'), bbtn = bform.querySelector('button[type=submit]');
+        if (!bn) { berr.textContent = B.nameError; berr.hidden = false; $('bk-name').focus(); return; }
+        berr.hidden = true;
+        var body = { guestName: bn, phone: $('bk-phone').value.trim(), copies: parseInt($('bk-copies').value, 10) || 1, note: $('bk-note').value.trim() };
+        if (bbtn) bbtn.disabled = true;
+        var bdone = function () {
+          var bt = $('bk-thanks'); bt.textContent = fmt(B.thanks, { name: bn }).replace(/\s+([،,.])/g, '$1').trim();
+          bform.hidden = true; bt.hidden = false;
+        };
+        var bfail = function () { if (bbtn) bbtn.disabled = false; berr.textContent = B.sendError; berr.hidden = false; };
+        var bm = /\/invites\/p\/([a-z0-9-]+)/.exec(location.pathname);
+        if (PREVIEW || !bm) { setTimeout(bdone, 300); return; } /* the builder preview never writes anything */
+        fetch('/invites/p/' + bm[1] + '/book-reservations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+          .then(function (r) { if (r.ok) bdone(); else bfail(); }).catch(bfail);
+      });
+    }
 
     /* rsvp -> WhatsApp */
     var form = $('rsvp');

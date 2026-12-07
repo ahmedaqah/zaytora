@@ -10,6 +10,7 @@ import {
   type OwnedPrivateInviteDto,
 } from "@/lib/services/privateInvites.service";
 import { RsvpResponsesModal } from "./RsvpResponsesModal";
+import { BookReservationsModal } from "./BookReservationsModal";
 
 // Invitations an admin handed over to this account (hand-made ones from the invite builder). The customer can open
 // and share the link and follow the answers, but there is deliberately no edit button: only an admin edits them.
@@ -21,6 +22,7 @@ const COPY = {
     copy: "نسخ الرابط",
     copied: "تم النسخ",
     responses: "الردود",
+    bookReservations: "حجوزات الكتاب",
     attending: "الحضور",
     declined: "اعتذار",
     replies: "رد",
@@ -35,6 +37,7 @@ const COPY = {
     copy: "Copy link",
     copied: "Copied",
     responses: "Responses",
+    bookReservations: "Book reservations",
     attending: "Attending",
     declined: "Declined",
     replies: "replies",
@@ -49,6 +52,7 @@ export function PrivateInvitesSection({ language }: { language: "ar" | "en" }) {
   const [rows, setRows] = useState<OwnedPrivateInviteDto[]>([]);
   const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
   const [openSlug, setOpenSlug] = useState<string | null>(null);
+  const [bookSlug, setBookSlug] = useState<string | null>(null);
   const [guestsRow, setGuestsRow] = useState<OwnedPrivateInviteDto | null>(null);
 
   useEffect(() => {
@@ -141,6 +145,15 @@ export function PrivateInvitesSection({ language }: { language: "ar" | "en" }) {
                   {t.guests}
                 </button>
               )}
+              {row.bookReserve && (
+                <button
+                  type="button"
+                  onClick={() => setBookSlug(row.slug)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-gold px-3 py-2 text-sm font-medium text-gold transition-colors hover:bg-gold/10"
+                >
+                  {t.bookReservations} ({row.bookReservationsCount ?? 0})
+                </button>
+              )}
               {row.siteRsvp && (
                 <button
                   type="button"
@@ -162,6 +175,7 @@ export function PrivateInvitesSection({ language }: { language: "ar" | "en" }) {
         language={language}
         onClose={() => setGuestsRow(null)}
       />
+      <BookReservationsModal slug={bookSlug} language={language} onClose={() => setBookSlug(null)} />
       <RsvpResponsesModal
         invitationId={openSlug}
         language={language}
