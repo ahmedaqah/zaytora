@@ -2032,6 +2032,41 @@ namespace Numinds.Api.Migrations
                     b.ToTable("PrivateInviteGuestLinks");
                 });
 
+            modelBuilder.Entity("Numinds.Api.Models.Entities.PrivateInviteBookReservation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Copies")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("GuestName")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<Guid>("PrivateInviteId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PrivateInviteId");
+
+                    b.ToTable("PrivateInviteBookReservations");
+                });
+
             modelBuilder.Entity("Numinds.Api.Models.Entities.PrivateInviteRsvp", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2247,6 +2282,17 @@ namespace Numinds.Api.Migrations
                 {
                     b.HasOne("Numinds.Api.Models.Entities.PrivateInvite", "PrivateInvite")
                         .WithMany("GuestLinks")
+                        .HasForeignKey("PrivateInviteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("PrivateInvite");
+                });
+
+            modelBuilder.Entity("Numinds.Api.Models.Entities.PrivateInviteBookReservation", b =>
+                {
+                    b.HasOne("Numinds.Api.Models.Entities.PrivateInvite", "PrivateInvite")
+                        .WithMany()
                         .HasForeignKey("PrivateInviteId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();

@@ -94,6 +94,8 @@ export interface OwnedPrivateInviteDto {
   responsesCount: number;
   attendingCount: number;
   declinedCount: number;
+  bookReserve?: boolean;
+  bookReservationsCount?: number;
   isPaused?: boolean;
   paymentStatus?: "paid" | "unpaid" | "pending";
   updatedAt: string;
@@ -156,4 +158,23 @@ export function createPrivateInviteGuestLink(slug: string, maxGuests: number, no
 
 export function deletePrivateInviteGuestLink(slug: string, linkId: string) {
   return apiClient.delete<void>(`/private-invites/${encodeURIComponent(slug)}/guest-links/${encodeURIComponent(linkId)}`);
+}
+
+// ---- Book-copy reservations made from a book-launch invitation (config.bookReserve.enabled) ----
+export interface BookReservationDto {
+  id: string;
+  guestName: string;
+  phone?: string | null;
+  copies: number;
+  note?: string | null;
+  createdAt: string;
+}
+
+// Owner / admin — every reservation request, newest first.
+export function listPrivateInviteBookReservations(slug: string) {
+  return apiClient.get<BookReservationDto[]>(`/private-invites/${encodeURIComponent(slug)}/book-reservations`);
+}
+
+export function deletePrivateInviteBookReservation(slug: string, reservationId: string) {
+  return apiClient.delete<void>(`/private-invites/${encodeURIComponent(slug)}/book-reservations/${encodeURIComponent(reservationId)}`);
 }

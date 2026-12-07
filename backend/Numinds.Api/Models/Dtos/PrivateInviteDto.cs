@@ -102,6 +102,8 @@ public class OwnedPrivateInviteDto
     public int ResponsesCount { get; set; }
     public int AttendingCount { get; set; }
     public int DeclinedCount { get; set; }
+    public bool BookReserve { get; set; }
+    public int BookReservationsCount { get; set; }
     public bool IsPaused { get; set; }
     public string PaymentStatus { get; set; } = "paid";
     public DateTime UpdatedAt { get; set; }
@@ -144,4 +146,23 @@ public class PrivateInviteGuestAnswerDto
     public bool? Attending { get; set; }
     public int? GuestCount { get; set; }
     public string? Message { get; set; }
+}
+
+// POST /api/private-invites/{slug}/book-reservations (a guest, from the invitation page)
+public class PrivateInviteBookReservationRequest
+{
+    public string GuestName { get; set; } = string.Empty;
+    public string? Phone { get; set; }
+    public int? Copies { get; set; }
+    public string? Note { get; set; }
+}
+
+public class PrivateInviteBookReservationDto
+{
+    public string Id { get; set; } = string.Empty;
+    public string GuestName { get; set; } = string.Empty;
+    public string? Phone { get; set; }
+    public int Copies { get; set; }
+    public string? Note { get; set; }
+    public DateTime CreatedAt { get; set; }
 }
