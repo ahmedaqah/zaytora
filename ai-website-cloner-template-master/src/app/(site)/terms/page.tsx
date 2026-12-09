@@ -27,7 +27,7 @@ const ar: LegalCopy = {
     {
       title: "٣. الطلبات والدفع",
       body: [
-        "يتم الدفع عبر تحويل بنكي يدوي، ويقوم فريقنا بمراجعة التحويل وتفعيل الدعوة يدويًا بعد تأكيد الاستلام.",
+        "يتم الدفع إما بالبطاقة عبر بوابة دفع إلكترونية آمنة (حيثما كانت متاحة)، وتُفعَّل الدعوة تلقائيًا فور نجاح الدفع، أو بتحويل بنكي يدوي يراجعه فريقنا ثم يفعّل الدعوة بعد تأكيد الاستلام.",
         "تخضع عمليات الاسترداد لـ سياسة الاسترداد المنشورة على الموقع.",
       ],
     },
@@ -82,7 +82,7 @@ const en: LegalCopy = {
     {
       title: "3. Orders and payment",
       body: [
-        "Payment is made by manual bank transfer. Our team reviews the transfer and activates the invitation manually once receipt is confirmed.",
+        "Payment is made either by card through a secure online payment gateway (where available), in which case the invitation activates automatically once the payment succeeds, or by manual bank transfer, which our team reviews before activating the invitation once receipt is confirmed.",
         "Refunds are governed by the Refund Policy published on this site.",
       ],
     },
