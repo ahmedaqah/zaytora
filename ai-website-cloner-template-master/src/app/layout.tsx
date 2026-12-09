@@ -208,6 +208,32 @@ export const metadata: Metadata = {
   icons: {
     icon: "/seo/favicon.png",
   },
+  // Link previews (Instagram DM, WhatsApp, Facebook...) need an og:image: without
+  // one Instagram shows a black card with a reload icon instead of the link.
+  // Pages that define their own openGraph (e.g. /invitationpublic) override this.
+  openGraph: {
+    type: "website",
+    siteName: "ZAYTORA | زيتورا",
+    title: "ZAYTORA | زيتورا",
+    description: "دعوات رقمية فاخرة لمناسباتكم | Luxury digital invitations for your occasions.",
+    url: "/",
+    locale: "ar_AR",
+    images: [
+      {
+        url: "/seo/og-image.jpg",
+        width: 1200,
+        height: 630,
+        type: "image/jpeg",
+        alt: "ZAYTORA | زيتورا",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "ZAYTORA | زيتورا",
+    description: "دعوات رقمية فاخرة لمناسباتكم | Luxury digital invitations for your occasions.",
+    images: ["/seo/og-image.jpg"],
+  },
 };
 
 // Tells Google's Knowledge Graph that "زيتورا"/"زيتورة" (the Arabic
