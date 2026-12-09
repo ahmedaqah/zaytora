@@ -15,7 +15,8 @@ const ar: LegalCopy = {
       body: [
         "بيانات الحساب: الاسم والبريد الإلكتروني وكلمة المرور (مشفّرة)، أو بيانات تسجيل الدخول عبر Google عند اختيارك ذلك.",
         "محتوى دعواتك: النصوص والصور والمقاطع وتفاصيل المناسبة التي تضيفها بنفسك.",
-        "بيانات الطلبات: تفاصيل الطلب وإثبات التحويل البنكي الذي ترسله لنا.",
+        "بيانات الطلبات: تفاصيل الطلب، وإثبات التحويل البنكي الذي ترسله لنا إن اخترت التحويل.",
+        "الدفع بالبطاقة: تتم معالجته بالكامل عبر بوابة الدفع الإلكترونية (Netloopers)؛ نحن لا نستلم ولا نخزّن رقم بطاقتك أو رمز التحقق (CVV) أو تاريخ الانتهاء.",
         "ردود الضيوف (RSVP) والصور التي يرفعها الضيوف عبر كاميرا الحدث، وتُحفظ ضمن دعوتك.",
       ],
     },
@@ -61,7 +62,8 @@ const en: LegalCopy = {
       body: [
         "Account data: your name, email and password (stored hashed), or your Google sign-in details if you choose that option.",
         "Invitation content: the text, images, videos and event details you add yourself.",
-        "Order data: order details and the proof of bank transfer you send us.",
+        "Order data: order details, and the proof of bank transfer you send us if you choose to pay by transfer.",
+        "Card payments: processed entirely by the online payment gateway (Netloopers); we do not receive or store your card number, CVV or expiry date.",
         "Guest RSVPs and photos uploaded by guests through the event camera, which are stored with your invitation.",
       ],
     },
