@@ -24,7 +24,11 @@ const nextConfig: NextConfig = {
   // Next never serves a folder's index.html on its own, and it strips trailing
   // slashes, so /invites/<slug> is mapped to the folder's index.html explicitly.
   async rewrites() {
-    return [{ source: "/invites/:slug", destination: "/invites/:slug/index.html" }];
+    return [
+      { source: "/invites/:slug", destination: "/invites/:slug/index.html" },
+      // Standalone interactive laser-clinic guide (static folder public/laser/).
+      { source: "/laser", destination: "/laser/index.html" },
+    ];
   },
   images: {
     remotePatterns: [

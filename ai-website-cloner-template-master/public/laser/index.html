@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>رحلتكِ مع الليزر | Laser & Beauty</title>
+<meta name="description" content="دليل تفاعلي لما قبل جلسة إزالة الشعر بالليزر وأثناءها وبعدها.">
+<meta name="theme-color" content="#1A0105">
+<meta name="robots" content="noindex">
+<link rel="canonical" href="https://www.zaytorainvites.com/laser">
+<link rel="icon" type="image/png" href="/laser/icon-512.png">
+<link rel="apple-touch-icon" href="/laser/icon-512.png">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ar_AR">
+<meta property="og:site_name" content="Laser &amp; Beauty">
+<meta property="og:title" content="رحلتكِ مع الليزر | Laser &amp; Beauty">
+<meta property="og:description" content="دليل تفاعلي: قبل الجلسة، وأثناءها، وبعدها.">
+<meta property="og:image" content="https://www.zaytorainvites.com/laser/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:url" content="https://www.zaytorainvites.com/laser">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://www.zaytorainvites.com/laser/og-image.jpg">
+<link rel="stylesheet" href="/laser/css/style.css">
+</head>
+<body class="is-loading">
+
+<!-- شاشة الافتتاح: الشعار يُرسم بالليزر -->
+<div class="loader" id="loader" aria-hidden="true">
+  <div class="loader__logo" id="loaderLottie"></div>
+  <div class="loader__line"><i></i></div>
+</div>
+
+<div class="grain" aria-hidden="true"></div>
+<div class="cursor" id="cursor" aria-hidden="true"><i></i><b></b></div>
+
+<!-- الشريط العلوي -->
+<header class="bar" id="bar">
+  <a class="bar__logo" href="#top" data-go aria-label="أعلى الصفحة"><img src="/laser/img/logo-gold.webp" alt="Laser & Beauty" width="52" height="39"></a>
+  <div class="bar__now" aria-live="polite"><span id="nowLabel">المقدمة</span></div>
+  <nav class="bar__nav" aria-label="الفصول">
+    <a href="#before" data-go data-spy="before">قبل</a>
+    <a href="#during" data-go data-spy="during">أثناء</a>
+    <a href="#after" data-go data-spy="after">بعد</a>
+    <a href="#faq" data-go data-spy="faq">أسئلة</a>
+  </nav>
+  <div class="bar__beam" aria-hidden="true"><i id="beam"></i></div>
+</header>
+
+<main id="top">
+
+<!-- ===== المشهد الأول: الواجهة ثم دورة الشعر (مثبّت مع التمرير) ===== -->
+<section class="stage1" id="stage1">
+  <div class="hero" id="hero">
+    <canvas class="hero__fx" id="fx" aria-hidden="true"></canvas>
+    <div class="hero__vig" aria-hidden="true"></div>
+    <div class="hero__ring" aria-hidden="true"><div id="luxLottie"></div></div>
+    <div class="hero__copy" id="heroCopy">
+      <p class="hero__lead">دليلكِ للعناية ببشرتكِ مع جهاز <bdi class="en">Candela GentleMax Pro Plus</bdi></p>
+      <h1 class="hero__title" aria-label="رحلتكِ مع الليزر">
+        <span class="w"><span>رحلتكِ</span></span>
+        <span class="w"><span>مع</span></span>
+        <span class="w"><span>الليزر</span></span>
+      </h1>
+      <p class="hero__sub">قبل الجلسة، وأثناءها، وبعدها</p>
+    </div>
+    <a class="hero__cue" href="#try" data-go aria-label="ابدئي"><span></span></a>
+  </div>
+
+  <div class="why" id="why">
+    <div class="why__in">
+      <header class="why__head">
+        <h2>لماذا لا يكفي لقاء واحد؟</h2>
+        <p>الشعر لا ينمو كله في الوقت نفسه. تابعي النزول لتري دورة الشعرة.</p>
+      </header>
+      <div class="why__grid">
+        <div class="why__scene">
+          <div id="cycleLottie" role="img" aria-label="رسم متحرك لدورة نمو الشعرة: نمو نشط ثم انتقالية ثم راحة"></div>
+          <div class="why__tag" id="cycleTag"><span class="dot"></span><b>Anagen</b></div>
+        </div>
+        <div class="why__caps" aria-live="polite">
+          <div class="cap is-on" data-i="0">
+            <h3>النمو النشط</h3>
+            <p>تكون الشعرة في طور النمو النشط، وترتبط ببنية البصيلة التي تحتوي على الخلايا المسؤولة عن نمو الشعر. هذه هي المرحلة الأكثر استجابة لليزر، بسبب توفر الميلانين في ساق الشعرة والبنى المستهدفة.</p>
+            <div class="meter" style="--v:1"><span>الاستجابة لليزر: عالية</span><i></i></div>
+          </div>
+          <div class="cap" data-i="1">
+            <h3>المرحلة الانتقالية</h3>
+            <p>يتوقف نمو الشعر تدريجياً، وتبدأ البصيلة بالانكماش وتنفصل الشعرة عن الحليمة الجلدية. تكون الاستجابة لليزر أقل منها في مرحلة النمو النشط.</p>
+            <div class="meter" style="--v:.32"><span>الاستجابة لليزر: أقل</span><i></i></div>
+          </div>
+          <div class="cap" data-i="2">
+            <h3>مرحلة الراحة</h3>
+            <p>تكون البصيلة في خمول مؤقت ويتوقف نمو الشعرة. وقد تبقى الشعرة القديمة في مكانها قبل أن تسقط وتبدأ دورة جديدة. تكون الاستجابة هنا أقل فعالية.</p>
+            <div class="meter" style="--v:.22"><span>الاستجابة لليزر: أقل</span><i></i></div>
+          </div>
+          <div class="cap" data-i="3">
+            <h3>تبدأ دورة جديدة</h3>
+            <p>بعد عدة أسابيع قد يظهر شعر جديد، فبعض البصيلات التي كانت في الراحة أو في المرحلة الانتقالية قد دخلت الآن في مرحلة النمو النشط. لذلك نكرر الجلسات.</p>
+            <div class="meter" style="--v:1"><span>الاستجابة لليزر: عالية</span><i></i></div>
+          </div>
+          <ol class="why__dots" id="whyDots" aria-hidden="true"><li></li><li></li><li></li><li></li></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== جرّبي بنفسك ===== -->
+<section class="try" id="try">
+  <div class="wrap try__grid">
+    <header class="try__head">
+      <h2>جرّبي بنفسكِ</h2>
+      <p>أطلقي نبضة على تسع شعيرات في مراحل مختلفة. ثم دعي بضعة أسابيع تمر وأطلقي الثانية.</p>
+      <ul class="gains" aria-label="ما تلاحظينه مع انتظام الجلسات">
+        <li>كثافة أقل</li><li>شعرة أرفع</li><li>نمو أبطأ</li><li>راحة أطول للبشرة</li><li>مسافات أوسع بين الشعيرات</li>
+      </ul>
+      <p class="quiet">الهدف انخفاض طويل الأمد في نمو الشعر، وليس ضمان اختفائه نهائياً من الجلسة الأولى.</p>
+    </header>
+    <div class="sim" id="sim">
+      <div class="sim__top">
+        <div class="sim__session"><span>الجلسة</span> <b id="simNo">1</b></div>
+        <div class="sim__count"><b id="simActive">0</b> <span>من 9 شعيرات تأثرت</span></div>
+      </div>
+      <svg id="simSvg" viewBox="0 52 360 196" role="img" aria-label="رسم مبسّط لتسع بصيلات في مراحل نمو مختلفة"></svg>
+      <ul class="legend" aria-hidden="true"><li><i class="a"></i>نمو نشط</li><li><i class="c"></i>انتقالية</li><li><i class="t"></i>راحة</li></ul>
+      <div class="sim__actions">
+        <button class="btn" id="simFire" type="button">أطلقي النبضة</button>
+        <button class="btn btn--ghost" id="simNext" type="button" disabled>بعد عدة أسابيع</button>
+      </div>
+      <p class="sim__note" id="simNote" aria-live="polite">اضغطي على «أطلقي النبضة» لترَي أي الشعيرات تستجيب.</p>
+      <p class="sim__fine">رسم توضيحي مبسّط، وليس نتيجة متوقعة لحالتكِ.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===== الفصل الأول: قبل ===== -->
+<section class="chap" id="ch-before" data-phase="before">
+  <span class="chap__no">1 / 3</span>
+  <div class="chap__icon" data-icon="calendar" data-size="big"></div>
+  <h2 class="chap__word" data-word="قبل">قبل</h2>
+  <p class="chap__line">جهّزي بشرتكِ. ست خطوات تبدأ قبل الجلسة بستة أسابيع.</p>
+</section>
+
+<section class="hpin" id="before" data-phase="before">
+  <div class="hpin__stage" id="hpinStage">
+    <div class="hpin__track" id="hpinTrack">
+
+      <article class="hp hp--intro">
+        <div class="hp__in">
+          <h3 class="hp__title">متى موعد جلستكِ؟</h3>
+          <p class="hp__txt">اختاري التاريخ فيحسب لكِ الدليل موعد كل خطوة. تابعي النزول لتنتقلي بين الخطوات.</p>
+          <label class="date" for="sessionDate"><span>موعد الجلسة</span><input type="date" id="sessionDate"></label>
+          <p class="planner__hint" id="plannerHint">لم تختاري تاريخاً بعد.</p>
+          <div class="swipe" aria-hidden="true"><span></span></div>
+        </div>
+      </article>
+
+      <article class="hp" data-off="42">
+        <div class="hp__in">
+          <header class="hp__head">
+            <div class="hp__num"><b>6</b><span>أسابيع</span></div>
+            <div class="hp__ic" data-icon="nowax"></div>
+          </header>
+          <p class="hp__when">قبل الجلسة بستة أسابيع <time></time></p>
+          <div class="card">
+            <label class="chk"><input type="checkbox"><span>الامتناع عن إزالة الشعر من الجذور: حلاوة، شمع، خيط، ملقط أو أجهزة نزع الشعر.</span></label>
+            <label class="chk"><input type="checkbox"><span>الاكتفاء بالحلاقة بالشفرة طوال فترة العلاج.</span></label>
+          </div>
+        </div>
+      </article>
+
+      <article class="hp" data-off="28">
+        <div class="hp__in">
+          <header class="hp__head">
+            <div class="hp__num"><b>4</b><span>أسابيع</span></div>
+            <div class="hp__ic" data-icon="sun"></div>
+          </header>
+          <p class="hp__when">قبل الجلسة بأربعة أسابيع <time></time></p>
+          <div class="card">
+            <label class="chk"><input type="checkbox"><span>تجنّبي التعرض المكثف للشمس وأجهزة التسمير <bdi class="en">Solarium</bdi>.</span></label>
+            <label class="chk"><input type="checkbox"><span>لا تستخدمي زيوت التسمير ولا مسرّعاته.</span></label>
+            <label class="chk"><input type="checkbox"><span>استخدمي واقي شمس واسع الطيف <bdi class="en">SPF 50</bdi> بانتظام على المناطق المكشوفة.</span></label>
+          </div>
+        </div>
+      </article>
+
+      <article class="hp" data-off="14">
+        <div class="hp__in">
+          <header class="hp__head">
+            <div class="hp__num"><b>2</b><span>أسبوعان</span></div>
+            <div class="hp__ic" data-icon="drop"></div>
+          </header>
+          <p class="hp__when">قبل الجلسة بأسبوعين <time></time></p>
+          <div class="card">
+            <label class="chk"><input type="checkbox"><span>أوقفي منتجات التسمير الذاتي <bdi class="en">Fake Tan</bdi>، وتأكدي أن أثرها اختفى تماماً.</span></label>
+            <label class="chk"><input type="checkbox"><span>لا تُشقّري الشعر في المناطق المراد علاجها.</span></label>
+          </div>
+        </div>
+      </article>
+
+      <article class="hp hp--long" data-off="7">
+        <div class="hp__in">
+          <header class="hp__head">
+            <div class="hp__num"><b>7</b><span>أيام</span></div>
+            <div class="hp__ic" data-icon="scrub"></div>
+          </header>
+          <p class="hp__when">قبل الجلسة بسبعة أيام <time></time></p>
+          <div class="card">
+            <label class="chk"><input type="checkbox"><span>تجنّبي الحمام المغربي والفرك القوي.</span></label>
+            <label class="chk"><input type="checkbox"><span>تجنّبي الليفة الخشنة والقفازات المقشّرة وفرشاة التقشير الجاف.</span></label>
+            <label class="chk"><input type="checkbox"><span>لا تستخدمي المقشّرات الكيميائية ولا الفيزيائية.</span></label>
+            <label class="chk"><input type="checkbox"><span>أوقفي الريتينول وأحماض التقشير <bdi class="en">AHA – BHA</bdi> ومستحضرات التفتيح المهيّجة.</span></label>
+            <label class="chk"><input type="checkbox"><span>لا تستخدمي كريمات إزالة الشعر الكيميائية.</span></label>
+            <label class="chk"><input type="checkbox"><span>لا توقفي أي علاج موصوف طبياً دون استشارة الطبيب.</span></label>
+          </div>
+        </div>
+      </article>
+
+      <article class="hp hp--long" data-off="1">
+        <div class="hp__in">
+          <header class="hp__head">
+            <div class="hp__num"><b>24</b><span>ساعة</span></div>
+            <div class="hp__ic" data-icon="razor"></div>
+          </header>
+          <p class="hp__when">قبل الجلسة بـ 24 ساعة <time></time></p>
+          <div class="card">
+            <label class="chk"><input type="checkbox"><span>احلقي المناطق المراد علاجها بشفرة نظيفة وحادة، ما لم يُطلب منكِ غير ذلك قبل الجلسة الأولى.</span></label>
+            <label class="chk"><input type="checkbox"><span>استخدمي ماءً ومستحضر حلاقة لطيفاً، ولا تحلقي على بشرة جافة.</span></label>
+            <label class="chk"><input type="checkbox"><span>لا تضغطي بقوة ولا تكرري تمرير الشفرة على المكان نفسه، حتى لا تحدث جروح أو تهيّج.</span></label>
+            <label class="chk"><input type="checkbox"><span>تجنّبي الساونا وغرف البخار والحمامات شديدة السخونة.</span></label>
+            <label class="chk"><input type="checkbox"><span>تجنّبي أي مستحضر قد يسبب احمرار البشرة أو تهيّجها.</span></label>
+          </div>
+        </div>
+      </article>
+
+      <article class="hp hp--final">
+        <div class="hp__in">
+          <div class="hp__ic hp__ic--lg" data-icon="alert"></div>
+          <h3 class="hp__title">أخبري المختص قبل الجلسة</h3>
+          <p class="hp__txt">عن أي أدوية أو مستحضرات تستخدمينها، أو تغيّر حديث في لون البشرة بسبب الشمس أو التسمير، أو وجود جروح أو التهابات في المنطقة المراد علاجها.</p>
+          <p class="hp__txt hp__txt--soft">الالتزام بهذه التعليمات يحمي بشرتكِ، وقد يتأجل الموعد إذا لم يتم الالتزام بها.</p>
+        </div>
+      </article>
+    </div>
+
+    <div class="hpin__hud">
+      <ol class="hpin__marks" id="hpinMarks" aria-hidden="true"></ol>
+      <div class="ring" aria-live="polite" title="خطوات أنجزتِها">
+        <svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="18" class="ring__bg"/><circle cx="22" cy="22" r="18" class="ring__fg" id="ringFg"/></svg>
+        <span dir="ltr"><b id="ringNum">0</b>/<bdi id="ringTot">18</bdi></span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== الفصل الثاني: أثناء ===== -->
+<section class="chap" id="ch-during" data-phase="during">
+  <span class="chap__no">2 / 3</span>
+  <div class="chap__icon" data-icon="sparkle" data-size="big"></div>
+  <h2 class="chap__word" data-word="أثناء">أثناء</h2>
+  <p class="chap__line">اعرفي ما يحدث تحت بشرتكِ خلال النبضة الواحدة.</p>
+</section>
+
+<section class="cine" id="during" data-phase="during">
+  <div class="cine__stage" id="cineStage">
+    <header class="cine__head">
+      <h2>نبضة واحدة، خمس خطوات</h2>
+      <div class="wl"><div><b>755</b><span>nm</span><em>Alexandrite</em></div><div><b>1064</b><span>nm</span><em>Nd:YAG</em></div></div>
+    </header>
+    <div class="cine__body">
+      <div class="cine__scene"><div id="pulseLottie" role="img" aria-label="رسم متحرك لنبضة ليزر تصل إلى بصيلة شعر ثم تبريد البشرة"></div></div>
+      <div class="cine__side">
+        <ol class="cine__dots" id="cineDots" aria-label="خطوات النبضة"></ol>
+        <div class="cine__card" id="cineCard" aria-live="polite">
+          <h3 id="cineTitle"></h3>
+          <p id="cineText"></p>
+        </div>
+        <div class="cine__ctl">
+          <button class="btn btn--sm btn--gold" id="cinePrev" type="button">السابق</button>
+          <button class="btn btn--sm btn--gold" id="cineNext" type="button">التالي</button>
+        </div>
+      </div>
+    </div>
+    <p class="cine__hint" id="cineHint">تابعي النزول لتتحرك الخطوات</p>
+  </div>
+</section>
+
+<!-- ===== الفصل الثالث: بعد ===== -->
+<section class="chap" id="ch-after" data-phase="after">
+  <span class="chap__no">3 / 3</span>
+  <div class="chap__icon" data-icon="shield" data-size="big"></div>
+  <h2 class="chap__word" data-word="بعد">بعد</h2>
+  <p class="chap__line">اعتني ببشرتكِ. حرّكي الزمن لتري ما يُنصح به في كل وقت.</p>
+</section>
+
+<section class="after" id="after" data-phase="after">
+  <div class="wrap">
+    <div class="tl" id="tl">
+      <div class="tl__readout" aria-live="polite"><span>بعد</span> <b id="tlLabel">الجلسة مباشرة</b></div>
+      <div class="tl__track">
+        <input type="range" id="tlRange" min="0" max="1000" value="0" aria-label="الوقت بعد الجلسة" aria-valuetext="الجلسة مباشرة">
+        <div class="tl__ticks" aria-hidden="true">
+          <i style="--p:0"><em>الآن</em></i><i style="--p:.2182"><em>24 ساعة</em></i><i style="--p:.3086"><em>48 ساعة</em></i><i style="--p:.5774"><em>7 أيام</em></i><i style="--p:.8165"><em>أسبوعان</em></i><i style="--p:1"><em>3 أسابيع</em></i>
+        </div>
+      </div>
+      <div class="tl__chips" role="group" aria-label="اختصارات زمنية">
+        <button type="button" data-h="0">الآن</button><button type="button" data-h="24">24 ساعة</button><button type="button" data-h="48">48 ساعة</button><button type="button" data-h="168">أسبوع</button><button type="button" data-h="336">أسبوعان</button>
+      </div>
+      <ul class="tl__list" id="tlList"></ul>
+      <p class="tl__fine">المدد تقريبية، وتنتهي عند زوال الاحمرار والتهيج. إذا كان لدى المركز تعليمات مختلفة لحالتكِ فهي الأصل.</p>
+    </div>
+
+    <div class="tiles">
+      <article class="tile"><div class="tile__ic" data-icon="sun"></div><h3>الحماية من الشمس</h3><p>تجنّبي الشمس المباشرة والتسمير والسولاريوم أسبوعين على الأقل. استخدمي واقي شمس واسع الطيف <bdi class="en">SPF 50+</bdi> يومياً، وجدّديه عند التعرض المستمر.</p></article>
+      <article class="tile"><div class="tile__ic" data-icon="strands"></div><h3>الشعر المعالج يتساقط بنفسه</h3><p>يبدأ التساقط تدريجياً خلال أيام إلى أسابيع، ويستغرق نحو 7–21 يوماً. قد يبدو أن الشعر ينمو من جديد، لكن بعضه في طريقه للسقوط. لا تسحبيه ولا تنزعيه بالقوة.</p></article>
+      <article class="tile"><div class="tile__ic" data-icon="razor"></div><h3>الحلاقة بين الجلسات</h3><p>يمكنكِ استخدام الشفرة عند الحاجة بعد هدوء البشرة وزوال التهيج، وقبل الجلسة التالية بـ 24 ساعة. ويُمنع الشمع والحلاوة والملقط وأجهزة النزع طوال فترة العلاج.</p></article>
+      <article class="tile"><div class="tile__ic" data-icon="snow"></div><h3>ردود فعل طبيعية</h3><p>احمرار خفيف، إحساس بالحرارة أو الوخز، أو انتفاخ بسيط حول البصيلات. غالباً تتحسن خلال ساعات إلى 48 ساعة. يمكن استخدام كمادات باردة دون وضع الثلج مباشرة على البشرة.</p></article>
+      <article class="tile"><div class="tile__ic" data-icon="shirt"></div><h3>ملابس مريحة</h3><p>ارتدي ملابس قطنية واسعة، وتجنّبي الضيّق خلال أول 48 ساعة لتقليل الاحتكاك.</p></article>
+      <article class="tile"><div class="tile__ic" data-icon="calendar"></div><h3>التزمي بالمواعيد</h3><p>يحدد المختص الفاصل بين الجلسات حسب المنطقة ودورة نمو الشعر واستجابة جسمكِ. الانتظام يستهدف أكبر عدد من البصيلات في مرحلتها الأكثر استجابة.</p></article>
+    </div>
+
+    <aside class="alert" id="alert">
+      <div class="alert__icon" id="warnLottie" aria-hidden="true"></div>
+      <div class="alert__body">
+        <h3>تواصلي معنا فوراً إذا ظهر أي من هذا</h3>
+        <ul>
+          <li>فقاعات مائية أو تقرحات</li>
+          <li>علامات حروق أو ألم شديد</li>
+          <li>تغيّر واضح أو غير طبيعي في لون البشرة</li>
+          <li>تورم شديد أو تهيّج يزداد</li>
+          <li>تهيّج مستمر أو متفاقم لأكثر من 48 ساعة</li>
+        </ul>
+        <p>لا تنتظري مرور 48 ساعة إذا ظهرت فقاعات أو علامات حروق أو ألم شديد. ولا تستخدمي علاجات دوائية أو كريمات علاجية من تلقاء نفسكِ.</p>
+        <div class="cta" id="contactCta"></div>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<!-- ===== الأسئلة ===== -->
+<section class="faqsec" id="faq" data-phase="faq">
+  <div class="wrap wrap--narrow">
+    <h2 class="faq__title">أسئلة شائعة</h2>
+    <div class="faq" id="faqList">
+      <details><summary>هل تختفي جميع الشعيرات بعد أول جلسة؟</summary><div><p>لا. الشعر يمر بمراحل نمو مختلفة، ولا تكون كل البصيلات في المرحلة الأكثر استجابة في الوقت نفسه.</p></div></details>
+      <details><summary>لماذا يظهر الشعر مجدداً بعد الجلسة؟</summary><div><p>قد تدخل بصيلات أخرى في مرحلة النمو النشط بعد الجلسة السابقة، وقد يستمر بعض الشعر في النمو من بصيلات لم تتأثر بما يكفي.</p></div></details>
+      <details><summary>هل الليزر يزيل الشعر نهائياً؟</summary><div><p>يهدف العلاج إلى انخفاض طويل الأمد في نمو الشعر، لكنه لا يضمن اختفاءه نهائياً.</p></div></details>
+      <details><summary>هل يمكن إزالة الشعر بالشمع بين الجلسات؟</summary><div><p>لا. يجب تجنّب إزالة الشعر من الجذور طوال فترة العلاج.</p></div></details>
+      <details><summary>هل يمكن الحلاقة بين الجلسات؟</summary><div><p>نعم عند الحاجة وبعد هدوء البشرة، وفق تعليمات الطبيب أو المختص.</p></div></details>
+      <details><summary>هل الاحمرار بعد الليزر طبيعي؟</summary><div><p>قد يحدث احمرار أو تورم خفيف ومؤقت. أما الألم الشديد أو الفقاعات أو الحروق فتحتاج تقييماً طبياً.</p></div></details>
+      <details><summary>متى يبدأ الشعر بالتساقط؟</summary><div><p>يبدأ الشعر المعالج بالتساقط تدريجياً خلال أيام إلى أسابيع.</p></div></details>
+      <details><summary>هل تستجيب جميع أنواع الشعر لليزر؟</summary><div><p>تختلف الاستجابة حسب لون الشعر وسماكته ولون البشرة وعوامل أخرى. ويحدد المختص مدى ملاءمة العلاج بعد التقييم.</p></div></details>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div class="marq" aria-hidden="true"><div class="marq__in" id="marq"><span>سلامة بشرتكِ أولويتنا</span><span>سلامة بشرتكِ أولويتنا</span><span>سلامة بشرتكِ أولويتنا</span><span>سلامة بشرتكِ أولويتنا</span></div></div>
+  <img src="/laser/img/logo-light.webp" alt="Laser & Beauty" width="110" height="83" loading="lazy">
+  <p class="foot__line">والتزامكِ بالتعليمات جزء أساسي من نجاح رحلتكِ معنا.</p>
+  <div class="cta cta--c" id="footCta"></div>
+  <p class="foot__fine">هذا الدليل للتوعية العامة. يحدد المختص ما يناسب حالتكِ بعد التقييم.</p>
+</footer>
+
+<script src="/laser/js/config.js"></script>
+<script src="/laser/js/gsap.min.js"></script>
+<script src="/laser/js/ScrollTrigger.min.js"></script>
+<script src="/laser/js/lenis.min.js"></script>
+<script src="/laser/js/lottie.min.js"></script>
+<script src="/laser/js/anim-data.js"></script>
+<script src="/laser/js/shader.js"></script>
+<script src="/laser/js/app.js"></script>
+</body>
+</html>
