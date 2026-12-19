@@ -3,6 +3,10 @@
 var $=function(s,r){return (r||document).querySelector(s)};
 var $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
 var reduce=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+/* وضع خفيف للهواتف: تمرير أصلي، وبلا تأثيرات ثقيلة */
+var lite=window.matchMedia("(pointer:coarse)").matches||window.innerWidth<860||(navigator.hardwareConcurrency||8)<=4;
+if(lite)document.documentElement.classList.add("lite");
+var still=reduce||lite;
 var NS="http://www.w3.org/2000/svg";
 var clamp=function(v,a,b){return Math.max(a,Math.min(b,v))};
 var smooth=function(a,b,x){x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)};
@@ -22,7 +26,7 @@ var A=window.ANIMS;
 
 /* ---------- التمرير الناعم ---------- */
 var lenis=null;
-if(!reduce&&window.Lenis){
+if(!reduce&&!lite&&window.Lenis){
   lenis=new Lenis({lerp:.09,smoothWheel:true,wheelMultiplier:.95});
   lenis.on("scroll",ScrollTrigger.update);
   gsap.ticker.add(function(t){lenis.raf(t*1000)});
@@ -55,10 +59,10 @@ var iconIO=("IntersectionObserver" in window)?new IntersectionObserver(function(
       var d=A.icons[host.dataset.icon];if(!d)return;
       an=host._anim=mount(host,d,{loop:true,autoplay:false});host.classList.add("licon");
       if(reduce){an.goToAndStop(120,true);return}
-      an.addEventListener("complete",function(){an.loop=true;an.playSegments([70,220],true)});
+      an.addEventListener("complete",function(){if(lite){an.goToAndStop(219,true);return}an.loop=true;an.playSegments([70,220],true)});
       an.playSegments([0,70],true);
       host.addEventListener("pointerenter",function(){an.playSegments([0,70],true)});
-    }else if(!reduce){an.play()}
+    }else if(!still){an.play()}
   });
 },{threshold:.25}):null;
 $$("[data-icon]").forEach(function(h){iconIO&&iconIO.observe(h)});
@@ -128,7 +132,7 @@ function intro(){
   var lux=mount($("#luxLottie"),A.lux,{loop:!reduce,autoplay:!reduce});
   if(reduce)lux.goToAndStop(120,true);
   var canvas=$("#fx");
-  if(window.Silk&&!reduce){fx=window.Silk(canvas);if(fx){fx.start();
+  if(window.Silk&&!still){fx=window.Silk(canvas);if(fx){fx.start();
     hero.addEventListener("pointermove",function(e){var r=hero.getBoundingClientRect();fx.pointer((e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height)});
   }}else if(window.Silk){fx=window.Silk(canvas);if(fx)fx.once()}
   if(!fx)hero.style.background="radial-gradient(60% 60% at 50% 40%,#5a0a1c,#1A0105)";
@@ -140,7 +144,7 @@ function intro(){
   var cyc=mount($("#cycleLottie"),A.cycle,{loop:false,autoplay:false,par:"xMidYMid slice"});
   var caps=$$(".cap"),dots=$$("#whyDots li"),tag=$("#cycleTag"),tagB=$("b",tag),tagDot=$(".dot",tag);
   var tagInfo=[["Anagen","#6C0012"],["Catagen","#A87A38"],["Telogen","#B9A3A3"],["Anagen","#6C0012"]];
-  var capIdx=-1,lastFrame=-1;
+  var capIdx=-1,lastFrame=-1,luxOn=true;
   function setCap(i){
     if(i===capIdx)return;capIdx=i;
     caps.forEach(function(c,k){c.classList.toggle("is-on",k===i)});
@@ -153,7 +157,8 @@ function intro(){
     var out=smooth(0,.12,p),open=smooth(.07,.27,p);
     gsap.set(copy,{y:-90*out,opacity:1-out});
     gsap.set(ringEl,{scale:1+open*5.5,opacity:1-smooth(.15,.27,p)});
-    why.style.clipPath="circle("+(open*155)+"% at 50% 40%)";
+    if(lite){why.style.opacity=open}else why.style.clipPath="circle("+(open*155)+"% at 50% 40%)";
+    if(lite&&lux){var on=out<.5;if(on!==luxOn){luxOn=on;on?lux.play():lux.pause()}}
     why.style.visibility=open>0?"visible":"hidden";
     if(fx)fx.dim(open);
     var cp=clamp((p-.27)/.73,0,1),f=Math.round(cp*TOTAL);
@@ -162,8 +167,8 @@ function intro(){
   }
   render(0);
   ScrollTrigger.create({trigger:stage,start:"top top",end:"+=460%",pin:true,anticipatePin:1,onUpdate:function(s){render(s.progress)},
-    onToggle:function(s){if(fx&&!reduce){s.isActive||s.progress<.5?fx.start():fx.stop()}}});
-  ScrollTrigger.create({trigger:stage,start:"top top",end:"+=460%",onLeave:function(){fx&&fx.stop()},onEnterBack:function(){fx&&!reduce&&fx.start()}});
+    onToggle:function(s){if(fx&&!still){s.isActive||s.progress<.5?fx.start():fx.stop()}}});
+  ScrollTrigger.create({trigger:stage,start:"top top",end:"+=460%",onLeave:function(){fx&&fx.stop()},onEnterBack:function(){fx&&!still&&fx.start()}});
 })();
 
 /* ---------- جرّبي بنفسكِ: محاكاة دورة الشعر ---------- */
@@ -323,7 +328,7 @@ $$(".chap").forEach(function(ch){
   gsap.ticker.add(function(){
     if(reduce)return;
     smoothF+=(target-smoothF)*.14;
-    if(Math.abs(smoothF-shown)>.05){shown=smoothF;pul.goToAndStop(smoothF,true)}
+    if(lite?Math.round(smoothF)!==Math.round(shown):Math.abs(smoothF-shown)>.05){shown=smoothF;pul.goToAndStop(lite?Math.round(smoothF):smoothF,true)}
     setStep(idx(target));
   });
 })();

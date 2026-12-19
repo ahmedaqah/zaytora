@@ -377,3 +377,10 @@ button{font:inherit;color:inherit;cursor:pointer}
   .cine__hint{display:none}
 }
 @media (max-width:860px) and (max-height:700px){.cine__scene{height:24dvh}.cine__head .wl{display:none}}
+
+/* وضع خفيف */
+html.lite .grain{display:none}
+html.lite .bar,html.lite .hp,html.lite .card,html.lite .sim,html.lite *{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html.lite .why{clip-path:none!important;will-change:opacity}
+html.lite .hero__fx{opacity:.9}
+html.lite .cine__card.swap{animation-duration:.3s}
