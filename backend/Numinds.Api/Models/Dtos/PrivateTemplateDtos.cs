@@ -78,3 +78,27 @@ public class PrivateTemplateFieldCatalogDto
     public string Group { get; set; } = string.Empty;
     public string GroupLabel { get; set; } = string.Empty;
 }
+
+public class PrivateTemplateRequestCreate
+{
+    public string Slug { get; set; } = string.Empty;
+    public string Message { get; set; } = string.Empty;
+}
+
+public class PrivateTemplateRequestStatusUpdate
+{
+    public string Status { get; set; } = string.Empty;
+}
+
+public class PrivateTemplateRequestDto
+{
+    public Guid Id { get; set; }
+    public string InviteSlug { get; set; } = string.Empty;
+    public string InviteTitle { get; set; } = string.Empty;
+    public string Message { get; set; } = string.Empty;
+    public string Status { get; set; } = string.Empty;
+    public DateTime CreatedAt { get; set; }
+    public DateTime? HandledAt { get; set; }
+    public string? OwnerEmail { get; set; }
+    public string? OwnerName { get; set; }
+}

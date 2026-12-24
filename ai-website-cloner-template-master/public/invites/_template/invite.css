@@ -495,3 +495,5 @@ html.pv{scrollbar-width:none}html.pv::-webkit-scrollbar{display:none}
 .ze:empty{display:inline-block;min-width:2.5em;min-height:1em}
 .zi{cursor:pointer;outline:1px dashed transparent;outline-offset:3px}
 .zi:hover{outline-color:rgba(168,131,47,.9)}
+.ze,.zi{pointer-events:auto!important}
+.ze[data-za]{cursor:pointer}

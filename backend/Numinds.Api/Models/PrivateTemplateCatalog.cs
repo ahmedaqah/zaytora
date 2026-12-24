@@ -5,7 +5,7 @@ namespace Numinds.Api.Models;
 
 // How an invitation is drawn: its look (layout.mode: classic, ivory, royal, swans) and whether its closing card is on
 // (closing.card.enabled), which decides what the closing section shows in the royal and swans looks.
-public sealed record PrivateTemplateLook(string Mode, bool CardEnabled, bool WitnessesOn = false);
+public sealed record PrivateTemplateLook(string Mode, bool CardEnabled, bool WitnessesOn = false, bool DecoOn = false);
 
 // One config path a customer may be allowed to change in their copy of a private-invitation template.
 // Group is a heading key for the form; Modes lists the looks that actually draw this field, "all", or one of two
@@ -21,6 +21,7 @@ public sealed record PrivateTemplateField(string Path, string Label, string Type
         "all" => true,
         "closingText" => look.Mode is "classic" or "ivory" || (look.Mode == "royal" && !look.CardEnabled),
         "witnesses" => look.WitnessesOn,
+        "deco" => look.DecoOn && look.Mode is "royal" or "swans",
         "closingCard" => look.Mode is "royal" or "swans" && look.CardEnabled,
         _ => Modes.Split(',').Contains(look.Mode),
     };
@@ -43,6 +44,10 @@ public static partial class PrivateTemplateCatalog
         ["sections"] = "إظهار الأقسام وإخفاؤها",
         ["fonts"] = "الخطوط",
         ["colors"] = "الألوان",
+        ["labels"] = "عناوين الأقسام والأزرار",
+        ["lists"] = "برنامج الحفل والتعليمات",
+        ["styles"] = "نمط النص",
+        ["deco"] = "زخرفة رأس الصفحة",
     };
 
     // The built-in fonts a customer may pick besides the template author's own uploads (royal.customFonts).
@@ -92,7 +97,7 @@ public static partial class PrivateTemplateCatalog
         new("event.end", "موعد نهاية الحفل", "datetime", "date", "all"),
         new("location.venue", "اسم القاعة / المكان", "text", "date", "all"),
         new("location.address", "العنوان", "text", "date", "all"),
-        new("location.mapUrl", "رابط الخريطة", "url", "date", "all"),
+        new("location.mapUrl", "رابط زر الخريطة", "url", "labels", "all"),
         new("ivory.venueLabel", "عنوان قسم المكان", "text", "date", "ivory"),
         // closing and contact — every look
         new("closing.text", "عبارة الختام", "text", "closing", "closingText"),
@@ -128,6 +133,30 @@ public static partial class PrivateTemplateCatalog
         new("royal.colors.names", "لون أسماء العروسين", "color", "colors", "royal,swans,ivory"),
         new("royal.colors.witTitle", "لون عنوان الأشابين", "color", "colors", "royal,swans"),
         new("royal.colors.witNames", "لون أسماء الأشابين", "color", "colors", "royal,swans"),
+
+        // Always open to customers (see AlwaysOpenGroups): section titles, button words, the programme and the notes.
+        new("countdown.title", "عنوان العدّاد التنازلي", "text", "labels", "all"),
+        new("schedule.title", "عنوان برنامج الحفل", "text", "labels", "all"),
+        new("schedule.tip", "عبارة «اضغط على أي فقرة»", "text", "labels", "all"),
+        new("location.title", "عنوان قسم الموقع", "text", "labels", "all"),
+        new("location.mapLabel", "كلمة زر الخريطة", "text", "labels", "all"),
+        new("notes.title", "عنوان التعليمات", "text", "labels", "all"),
+        new("rsvp.title", "عنوان تأكيد الحضور", "text", "labels", "all"),
+        new("rsvp.intro", "نص تحت عنوان تأكيد الحضور", "textarea", "labels", "all"),
+        new("rsvp.button", "كلمة زر التأكيد", "text", "labels", "all"),
+        new("rsvp.nameLabel", "عنوان خانة الاسم", "text", "labels", "all"),
+        new("rsvp.attendLabel", "سؤال الحضور", "text", "labels", "all"),
+        new("rsvp.yesLabel", "كلمة خيار الحضور", "text", "labels", "all"),
+        new("rsvp.noLabel", "كلمة خيار الاعتذار", "text", "labels", "all"),
+        new("rsvp.guestsLabel", "عنوان عدد الحضور", "text", "labels", "all"),
+        new("rsvp.noteLabel", "عنوان خانة الكلمة", "text", "labels", "all"),
+        new("ui.coverHint", "كلمة الغلاف (اضغط لفتح الدعوة)", "text", "labels", "all"),
+        new("schedule.items", "فقرات برنامج الحفل", "schedule", "lists", "all"),
+        new("notes.items", "التعليمات الخاصة", "notes", "lists", "all"),
+
+        // the letter / picture drawn at the head of every section (only when the template switched section decoration on)
+        new("royal.deco.mono.letter", "الحرف في رأس كل صفحة", "text", "deco", "deco"),
+        new("royal.deco.mono.src", "صورة الحرف في رأس كل صفحة (صورة مفرغة PNG)", "image", "deco", "deco"),
     ];
 
     // The look of an invitation, defaulting to classic like the renderer does.
@@ -139,7 +168,8 @@ public static partial class PrivateTemplateCatalog
             var mode = Read(root, "layout.mode");
             var cardOn = root?["closing"]?["card"]?["enabled"]?.GetValue<bool>() ?? false;
             var witnessesOn = root?["hero"]?["witnesses"]?["enabled"]?.GetValue<bool>() ?? false;
-            return new PrivateTemplateLook(mode is not null && KnownModes.Contains(mode) ? mode : DefaultMode, cardOn, witnessesOn);
+            var decoOn = root?["royal"]?["deco"]?["enabled"]?.GetValue<bool>() ?? false;
+            return new PrivateTemplateLook(mode is not null && KnownModes.Contains(mode) ? mode : DefaultMode, cardOn, witnessesOn, decoOn);
         }
         catch (Exception e) when (e is System.Text.Json.JsonException or InvalidOperationException or FormatException)
         {
@@ -152,6 +182,60 @@ public static partial class PrivateTemplateCatalog
     private static readonly Dictionary<string, PrivateTemplateField> ByPath = Fields.ToDictionary(f => f.Path);
 
     public static PrivateTemplateField? Find(string path) => ByPath.GetValueOrDefault(path);
+
+    // Groups every customer template opens without the admin ticking them one by one: the section switches, the words of
+    // titles and buttons, and the programme / notes lists. (Texts, fonts and the rest still follow the template's own list.)
+    public static readonly HashSet<string> AlwaysOpenGroups = ["sections", "labels", "lists", "deco"];
+
+    [GeneratedRegex(@"^zs\.([A-Za-z0-9_]{1,60})\.(f|s|c)$")]
+    private static partial Regex StylePathPattern();
+
+    [GeneratedRegex(@"^(schedule|notes)_items_\d{1,2}_(time|title|detail|text)$")]
+    private static partial Regex ListItemKeyPattern();
+
+    private static bool IsStylable(PrivateTemplateField f) => f.Type is "text" or "textarea" or "url" or "phone" or "datetime";
+
+    // Is this field open for the copy: listed by the template, or in an always-open group, and drawn by its look?
+    public static bool IsOpen(PrivateTemplateField f, IReadOnlySet<string> editable, PrivateTemplateLook look) =>
+        f.AppliesTo(look) && (AlwaysOpenGroups.Contains(f.Group) || editable.Contains(f.Path));
+
+    // The field behind a path a customer may write, or null. Besides the catalog fields, every editable text has three
+    // style values (zs.<path with _>.f font / .s size % / .c colour) that the page applies on top of the look.
+    public static PrivateTemplateField? Resolve(string path, IReadOnlySet<string> editable, PrivateTemplateLook look)
+    {
+        var direct = Find(path);
+        if (direct is not null) return IsOpen(direct, editable, look) ? direct : null;
+        var m = StylePathPattern().Match(path);
+        if (!m.Success) return null;
+        var key = m.Groups[1].Value;
+        bool baseOpen;
+        if (ListItemKeyPattern().IsMatch(key))
+        {
+            var listPath = key.StartsWith("schedule", StringComparison.Ordinal) ? "schedule.items" : "notes.items";
+            baseOpen = Find(listPath) is { } lf && IsOpen(lf, editable, look);
+        }
+        else
+        {
+            baseOpen = Fields.Any(f => IsStylable(f) && f.Path.Replace('.', '_') == key && IsOpen(f, editable, look));
+        }
+        if (!baseOpen) return null;
+        return m.Groups[2].Value switch
+        {
+            "f" => new PrivateTemplateField(path, "نوع الخط", "font", "styles", "all"),
+            "s" => new PrivateTemplateField(path, "حجم الخط", "size", "styles", "all"),
+            _ => new PrivateTemplateField(path, "لون الخط", "color", "styles", "all"),
+        };
+    }
+
+    // The style values of an open text field, listed so the studio can show and save them.
+    public static IEnumerable<PrivateTemplateField> StyleFieldsOf(PrivateTemplateField f)
+    {
+        if (!IsStylable(f) || f.Type == "datetime") yield break;
+        var key = "zs." + f.Path.Replace('.', '_');
+        yield return new PrivateTemplateField(key + ".f", "نوع الخط", "font", "styles", "all");
+        yield return new PrivateTemplateField(key + ".s", "حجم الخط", "size", "styles", "all");
+        yield return new PrivateTemplateField(key + ".c", "لون الخط", "color", "styles", "all");
+    }
 
     [GeneratedRegex(@"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$")]
     private static partial Regex DateTimePattern();
@@ -196,6 +280,11 @@ public static partial class PrivateTemplateCatalog
                 return FontPattern().IsMatch(value) ? null : "Invalid font.";
             case "color":
                 return ColorPattern().IsMatch(value) ? null : "Invalid colour.";
+            case "size":
+                return int.TryParse(value, out var pct) && pct is >= 50 and <= 250 ? null : "Invalid size.";
+            case "schedule":
+            case "notes":
+                return ValidateList(field.Type, value);
             case "image":
             case "audio":
                 // Only files uploaded through the customer upload endpoint (our own storage folder), of the right
@@ -210,12 +299,50 @@ public static partial class PrivateTemplateCatalog
         }
     }
 
+    // The programme and the notes travel as a JSON list: [{"time","title","detail"}] / [{"text"}].
+    private static readonly string[] ScheduleKeys = ["time", "title", "detail"];
+    private static readonly string[] NoteKeys = ["text"];
+    private static readonly int[] ListLimits = [30, 120, 600];
+
+    private static string? ValidateList(string type, string value)
+    {
+        if (value.Length > 12_000) return "Too long.";
+        JsonNode? node;
+        try { node = JsonNode.Parse(value); } catch (System.Text.Json.JsonException) { return "Invalid list."; }
+        if (node is not JsonArray arr || arr.Count > 20) return "Invalid list.";
+        var keys = type == "schedule" ? ScheduleKeys : NoteKeys;
+        foreach (var item in arr)
+        {
+            if (item is not JsonObject o) return "Invalid list.";
+            foreach (var (k, v) in o)
+            {
+                var idx = Array.IndexOf(keys, k);
+                if (idx < 0) continue; // unknown keys are ignored when written
+                if (v is not null && (v is not JsonValue jv || !jv.TryGetValue<string>(out var text) || text.Length > (type == "schedule" ? ListLimits[idx] : 600)))
+                    return "Invalid list.";
+            }
+        }
+        return null;
+    }
+
     public static string? Read(JsonNode? root, string path)
     {
         var node = root;
         foreach (var key in path.Split('.'))
         {
             if (node is not JsonObject obj || !obj.TryGetPropertyValue(key, out node)) return null;
+        }
+        if (node is JsonArray list && (path == "schedule.items" || path == "notes.items"))
+        {
+            var keys = path == "schedule.items" ? ScheduleKeys : NoteKeys;
+            var outArr = new JsonArray();
+            foreach (var item in list)
+            {
+                var o = new JsonObject();
+                foreach (var k in keys) o[k] = item?[k]?.ToString() ?? "";
+                outArr.Add(o);
+            }
+            return outArr.ToJsonString(new System.Text.Json.JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
         }
         if (node is JsonValue v && v.TryGetValue<bool>(out var b)) return b ? "true" : "false";
         return node is JsonValue v2 && v2.TryGetValue<string>(out var s) ? s : null;
@@ -234,7 +361,31 @@ public static partial class PrivateTemplateCatalog
             }
             cur = next;
         }
-        if (Find(path)?.Type == "toggle")
+        var fieldType = Find(path)?.Type;
+        if (fieldType is "schedule" or "notes")
+        {
+            if (value.Length == 0) return; // empty = leave the list as the template has it; "[]" clears it
+            var listKeys = fieldType == "schedule" ? ScheduleKeys : NoteKeys;
+            var existing = cur[keys[^1]] as JsonArray;
+            var arr = new JsonArray();
+            var src = (JsonNode.Parse(value) as JsonArray) ?? [];
+            for (var i = 0; i < src.Count; i++)
+            {
+                // keep what the customer cannot touch (e.g. the rose marker, the icon) from the item at the same position
+                var o = existing is not null && i < existing.Count && existing[i] is JsonObject old ? (JsonObject)old.DeepClone() : new JsonObject();
+                foreach (var k in listKeys) o[k] = (src[i]?[k]?.ToString() ?? "").Trim();
+                arr.Add(o);
+            }
+            cur[keys[^1]] = arr;
+            return;
+        }
+        if (path == "royal.deco.mono.src")
+        {
+            cur[keys[^1]] = value;
+            cur["kind"] = value.Length > 0 ? "image" : "letter"; // the builder only draws the picture when kind is "image"
+            return;
+        }
+        if (fieldType == "toggle")
         {
             if (value.Length > 0) cur[keys[^1]] = value == "true"; // an empty value leaves the switch as the template has it
             return;

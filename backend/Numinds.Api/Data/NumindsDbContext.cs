@@ -34,6 +34,7 @@ public class NumindsDbContext(DbContextOptions<NumindsDbContext> options)
     public DbSet<PrivateInviteRsvp> PrivateInviteRsvps => Set<PrivateInviteRsvp>();
     public DbSet<PrivateInviteBookReservation> PrivateInviteBookReservations => Set<PrivateInviteBookReservation>();
     public DbSet<PrivateInviteGuestLink> PrivateInviteGuestLinks => Set<PrivateInviteGuestLink>();
+    public DbSet<PrivateTemplateRequest> PrivateTemplateRequests => Set<PrivateTemplateRequest>();
     public DbSet<SiteFlag> SiteFlags => Set<SiteFlag>();
     public DbSet<MusicSuggestion> MusicSuggestions => Set<MusicSuggestion>();
     public DbSet<SupportMessage> SupportMessages => Set<SupportMessage>();
@@ -429,6 +430,15 @@ public class NumindsDbContext(DbContextOptions<NumindsDbContext> options)
                 .WithMany(i => i.GuestLinks)
                 .HasForeignKey(l => l.PrivateInviteId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<PrivateTemplateRequest>(entity =>
+        {
+            entity.Property(r => r.InviteSlug).HasMaxLength(64).IsRequired();
+            entity.Property(r => r.Message).HasMaxLength(2000).IsRequired();
+            entity.Property(r => r.Status).HasMaxLength(16).IsRequired();
+            entity.HasIndex(r => new { r.OwnerUserId, r.Status });
+            entity.HasIndex(r => r.CreatedAt);
         });
 
         builder.Entity<ThankYouSuggestion>(entity =>

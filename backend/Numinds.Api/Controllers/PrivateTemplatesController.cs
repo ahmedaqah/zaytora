@@ -26,6 +26,8 @@ public class PrivateTemplatesController(
     IFileStorageService storage,
     Microsoft.AspNetCore.Identity.UserManager<ApplicationUser> userManager,
     IConfiguration configuration,
+    IEmailSender emailSender,
+    ILogger<PrivateTemplatesController> logger,
     IDataProtectionProvider dataProtection) : ControllerBase
 {
     public const string PublicFlagKey = "private-templates-public";
@@ -178,7 +180,8 @@ public class PrivateTemplatesController(
             if (row is null) return NotFound(new { message = "Invitation not found." });
             fields = PrivateTemplateCatalog.FieldsFor(PrivateTemplateCatalog.LookOf(row.ConfigJson));
         }
-        return Ok(fields.Select(f => new PrivateTemplateFieldCatalogDto
+        // the always-open groups (sections, titles and buttons, programme, header letter) need no ticking
+        return Ok(fields.Where(f => !PrivateTemplateCatalog.AlwaysOpenGroups.Contains(f.Group)).Select(f => new PrivateTemplateFieldCatalogDto
         {
             Path = f.Path,
             Label = f.Label,
@@ -187,6 +190,119 @@ public class PrivateTemplatesController(
             GroupLabel = PrivateTemplateCatalog.GroupLabels.GetValueOrDefault(f.Group, f.Group),
         }));
     }
+
+    // ---- Change requests: the customer asks the admin to change something the studio cannot ----
+
+    private const int MaxOpenRequestsPerUser = 5;
+
+    // POST /api/private-templates/requests: saves the request, and mails every admin about it.
+    [HttpPost("requests")]
+    [Authorize]
+    public async Task<ActionResult<PrivateTemplateRequestDto>> CreateRequest([FromBody] PrivateTemplateRequestCreate request, CancellationToken ct)
+    {
+        if (!await CanUseAsync(ct)) return NotFound();
+        var userId = await CurrentUserIdAsync();
+        if (userId is null) return Unauthorized();
+        var row = await LoadOwnCopyAsync(request.Slug, track: false, ct);
+        if (row is null) return NotFound();
+
+        var message = (request.Message ?? string.Empty).Trim();
+        if (message.Length < 5 || message.Length > 2000) return BadRequest(new { message = "Write 5 to 2000 characters." });
+        var open = await db.PrivateTemplateRequests.CountAsync(r => r.OwnerUserId == userId && r.Status == "new", ct);
+        if (open >= MaxOpenRequestsPerUser) return BadRequest(new { message = "You already have several open requests." });
+
+        var entity = new PrivateTemplateRequest
+        {
+            Id = Guid.NewGuid(),
+            OwnerUserId = userId.Value,
+            InviteSlug = row.Slug,
+            Message = message,
+            Status = "new",
+            CreatedAt = DateTime.UtcNow,
+        };
+        db.PrivateTemplateRequests.Add(entity);
+        await db.SaveChangesAsync(ct);
+
+        // The request is already saved; a failed mail must not turn it into an error for the customer.
+        try
+        {
+            var owner = await userManager.GetUserAsync(User);
+            var admins = await userManager.GetUsersInRoleAsync(Roles.Admin);
+            var safe = System.Net.WebUtility.HtmlEncode(message).Replace("\n", "<br>");
+            var who = System.Net.WebUtility.HtmlEncode(owner?.Email ?? "");
+            foreach (var admin in admins.Where(a => !string.IsNullOrWhiteSpace(a.Email)))
+            {
+                await emailSender.SendAsync(
+                    admin.Email!,
+                    "طلب تعديل جديد على دعوة زبون",
+                    $"<p>وصل طلب تعديل جديد من <b>{who}</b>.</p><p>{safe}</p>" +
+                    $"<p>الدعوة: <a href=\"{FrontendBaseUrl}/invites/p/{row.Slug}\">{row.Slug}</a></p>" +
+                    $"<p>تجده أيضاً في صفحة إدارة القوالب: <a href=\"{FrontendBaseUrl}/admin/private-templates\">{FrontendBaseUrl}/admin/private-templates</a></p>",
+                    ct);
+            }
+        }
+        catch (Exception e)
+        {
+            logger.LogWarning(e, "Could not mail the admins about change request {RequestId}", entity.Id);
+        }
+
+        return Ok(ToRequestDto(entity, row.Title, owner: null));
+    }
+
+    // GET /api/private-templates/requests/mine?slug=...: the customer's own requests for one copy.
+    [HttpGet("requests/mine")]
+    [Authorize]
+    public async Task<ActionResult<IEnumerable<PrivateTemplateRequestDto>>> MyRequests([FromQuery] string slug, CancellationToken ct)
+    {
+        if (!await CanUseAsync(ct)) return NotFound();
+        var userId = await CurrentUserIdAsync();
+        if (userId is null) return Unauthorized();
+        var rows = await db.PrivateTemplateRequests.AsNoTracking()
+            .Where(r => r.OwnerUserId == userId && r.InviteSlug == slug)
+            .OrderByDescending(r => r.CreatedAt).Take(20).ToListAsync(ct);
+        return Ok(rows.Select(r => ToRequestDto(r, string.Empty, owner: null)));
+    }
+
+    // GET /api/private-templates/admin/requests: every request, newest first (admin only).
+    [HttpGet("admin/requests")]
+    [Authorize(Roles = Roles.Admin)]
+    public async Task<ActionResult<IEnumerable<PrivateTemplateRequestDto>>> AdminRequests(CancellationToken ct)
+    {
+        var rows = await db.PrivateTemplateRequests.AsNoTracking().OrderBy(r => r.Status == "new" ? 0 : 1)
+            .ThenByDescending(r => r.CreatedAt).Take(200).ToListAsync(ct);
+        var ownerIds = rows.Select(r => r.OwnerUserId).Distinct().ToList();
+        var owners = await db.Users.AsNoTracking().Where(u => ownerIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, ct);
+        var slugs = rows.Select(r => r.InviteSlug).Distinct().ToList();
+        var titles = await db.PrivateInvites.AsNoTracking().Where(i => slugs.Contains(i.Slug)).ToDictionaryAsync(i => i.Slug, i => i.Title, ct);
+        return Ok(rows.Select(r => ToRequestDto(r, titles.GetValueOrDefault(r.InviteSlug) ?? string.Empty, owners.GetValueOrDefault(r.OwnerUserId))));
+    }
+
+    // PUT /api/private-templates/admin/requests/{id}: mark a request done (or open again).
+    [HttpPut("admin/requests/{id:guid}")]
+    [Authorize(Roles = Roles.Admin)]
+    public async Task<IActionResult> UpdateRequest(Guid id, [FromBody] PrivateTemplateRequestStatusUpdate update, CancellationToken ct)
+    {
+        if (update.Status is not ("new" or "done")) return BadRequest(new { message = "Invalid status." });
+        var row = await db.PrivateTemplateRequests.FirstOrDefaultAsync(r => r.Id == id, ct);
+        if (row is null) return NotFound();
+        row.Status = update.Status;
+        row.HandledAt = update.Status == "done" ? DateTime.UtcNow : null;
+        await db.SaveChangesAsync(ct);
+        return NoContent();
+    }
+
+    private static PrivateTemplateRequestDto ToRequestDto(PrivateTemplateRequest r, string title, ApplicationUser? owner) => new()
+    {
+        Id = r.Id,
+        InviteSlug = r.InviteSlug,
+        InviteTitle = title,
+        Message = r.Message,
+        Status = r.Status,
+        CreatedAt = r.CreatedAt,
+        HandledAt = r.HandledAt,
+        OwnerEmail = owner?.Email,
+        OwnerName = owner?.DisplayName,
+    };
 
     // ---- Admin: choose templates ----
 
@@ -366,7 +482,8 @@ public class PrivateTemplatesController(
         var look = PrivateTemplateCatalog.LookOf(row.ConfigJson);
         var editable = ReadEditable(row).ToHashSet();
         var fields = new List<PrivateTemplateFieldDto>();
-        foreach (var field in PrivateTemplateCatalog.FieldsFor(look).Where(f => editable.Contains(f.Path)))
+        var open = PrivateTemplateCatalog.FieldsFor(look).Where(f => PrivateTemplateCatalog.IsOpen(f, editable, look)).ToList();
+        foreach (var field in open.Concat(open.SelectMany(PrivateTemplateCatalog.StyleFieldsOf)))
         {
             fields.Add(new PrivateTemplateFieldDto
             {
@@ -411,7 +528,7 @@ public class PrivateTemplatesController(
         if (row is null) return NotFound();
 
         var look = PrivateTemplateCatalog.LookOf(row.ConfigJson);
-        var allowed = ReadEditable(row).Where(path => PrivateTemplateCatalog.Find(path)?.AppliesTo(look) == true).ToHashSet();
+        var editable = ReadEditable(row).ToHashSet();
         JsonObject? root;
         try { root = JsonNode.Parse(row.ConfigJson) as JsonObject; } catch (JsonException) { root = null; }
         if (root is null) return Problem("Invitation content is damaged.", statusCode: 500);
@@ -419,8 +536,8 @@ public class PrivateTemplatesController(
         var oldUploads = new List<string>();
         foreach (var (path, raw) in request.Values)
         {
-            var field = PrivateTemplateCatalog.Find(path);
-            if (field is null || !allowed.Contains(path))
+            var field = PrivateTemplateCatalog.Resolve(path, editable, look);
+            if (field is null)
             {
                 return BadRequest(new { message = $"Field '{path}' cannot be edited." });
             }

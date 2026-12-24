@@ -13,6 +13,9 @@ import {
   deletePrivateTemplateCopies,
   getTemplateFieldCatalog,
   markPrivateTemplate,
+  listPrivateTemplateRequests,
+  setPrivateTemplateRequestStatus,
+  type PrivateTemplateRequestDto,
   setPrivateTemplatesPublic,
   type TemplateFieldCatalogItem,
 } from "@/lib/services/privateTemplates.service";
@@ -94,6 +97,70 @@ const COPY = {
     errorGeneric: "Something went wrong, please try again.",
   },
 };
+
+// Change requests customers send from the studio's advanced settings (the admin is also mailed about each one).
+function RequestsSection({ language }: { language: "ar" | "en" }) {
+  const ar = language === "ar";
+  const [rows, setRows] = useState<PrivateTemplateRequestDto[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const load = useCallback(async () => {
+    try {
+      setRows(await listPrivateTemplateRequests());
+      setFailed(false);
+    } catch {
+      setFailed(true);
+      setRows([]);
+    }
+  }, []);
+  useEffect(() => {
+    void load();
+  }, [load]);
+  async function toggle(r: PrivateTemplateRequestDto) {
+    try {
+      await setPrivateTemplateRequestStatus(r.id, r.status === "done" ? "new" : "done");
+      await load();
+    } catch {
+      setFailed(true);
+    }
+  }
+  const open = rows?.filter((r) => r.status === "new").length ?? 0;
+  return (
+    <section className="space-y-3">
+      <h2 className="text-sm font-semibold text-foreground">
+        {ar ? "طلبات التعديل من الزبائن" : "Customer change requests"}
+        {open > 0 && <span className="ms-2 rounded-full bg-red-500 px-2 py-0.5 text-xs text-white">{open}</span>}
+      </h2>
+      {failed && <p className="text-xs text-red-600">{ar ? "تعذّر تحميل الطلبات." : "Could not load the requests."}</p>}
+      {rows === null && <LoaderIcon className="size-4 animate-spin text-muted-foreground" />}
+      {rows && rows.length === 0 && !failed && (
+        <p className="text-xs text-muted-foreground">{ar ? "لا توجد طلبات." : "No requests yet."}</p>
+      )}
+      <div className="space-y-2">
+        {rows?.map((r) => (
+          <div key={r.id} className={`space-y-2 rounded-xl border p-3 ${r.status === "new" ? "border-[#C8A24A] bg-[#C8A24A]/5" : "border-border"}`}>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+              <span>
+                {r.ownerName || r.ownerEmail || "—"}
+                {r.ownerEmail && r.ownerName ? ` · ${r.ownerEmail}` : ""} · {new Date(r.createdAt).toLocaleString(ar ? "ar" : "en")}
+              </span>
+              <a href={`/invites/p/${r.inviteSlug}`} target="_blank" rel="noreferrer" className="underline hover:text-foreground">
+                {r.inviteTitle || r.inviteSlug}
+              </a>
+            </div>
+            <p className="whitespace-pre-wrap text-sm text-foreground">{r.message}</p>
+            <button
+              type="button"
+              onClick={() => void toggle(r)}
+              className="rounded-xl border border-border px-3 py-1 text-xs font-medium hover:border-[#C8A24A]"
+            >
+              {r.status === "done" ? (ar ? "إعادة فتح" : "Reopen") : ar ? "تم التنفيذ" : "Mark done"}
+            </button>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
 
 export default function AdminPrivateTemplatesPage() {
   const { language } = useLanguage();
@@ -351,6 +418,8 @@ export default function AdminPrivateTemplatesPage() {
           </div>
         ))}
       </section>
+
+      <RequestsSection language={language} />
 
       <section className="space-y-3">
         <h2 className="text-sm font-semibold text-foreground">{t.copiesTitle}</h2>

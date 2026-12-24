@@ -126,7 +126,27 @@
   function nl(s) { return esc(s).replace(/\r?\n/g, '<br>'); }
   /* click-to-edit (customer studio preview only, ?edit=1): editable texts carry data-ze=<config path>, plus the paths of their font / colour */
   var EDIT = false, LIVE = {};
-  function ZA(p, f, col, multi) { return EDIT ? ' data-ze="' + p + '"' + (f ? ' data-zf="' + f + '"' : '') + (col ? ' data-zc="' + col + '"' : '') + (multi ? ' data-zm="' + multi + '"' : '') : ''; }
+  /* data-zs = style key (font / size / colour overrides, cfg.zs[key]) and is always written; the rest only while editing.
+     ex.ask = a button / label: tapping asks the studio for its text instead of typing in place; ex.link = path of the link it opens */
+  function ZA(p, f, col, multi, ex) {
+    var a = ' data-zs="' + String(p).replace(/\./g, '_') + '"';
+    if (!EDIT) return a;
+    return a + ' data-ze="' + p + '"' + (multi ? ' data-zm="' + multi + '"' : '') + (ex && ex.ask ? ' data-za="1"' : '') + (ex && ex.link ? ' data-zl="' + ex.link + '"' : '');
+  }
+  function ZI(p) { return EDIT ? ' data-zi="' + p + '"' : ''; }
+  /* per-text font / size / colour chosen by the customer (cfg.zs): applied on top of the look, in the final page too */
+  function applyZs(c) {
+    var Z = c && c.zs;
+    if (!Z || typeof Z !== 'object') return;
+    [].forEach.call(document.querySelectorAll('[data-zs]'), function (e) {
+      var z = Z[e.getAttribute('data-zs')];
+      if (!z || typeof z !== 'object') return;
+      if (z.f && /^(cf:[\w-]+|[a-z]+)$/.test(z.f)) e.style.setProperty('font-family', fontOf(z.f), 'important');
+      if (typeof z.c === 'string' && /^#[0-9a-fA-F]{6}$/.test(z.c)) e.style.setProperty('color', z.c, 'important');
+      var sz = parseInt(z.s, 10);
+      if (sz >= 50 && sz <= 250 && sz !== 100) e.style.zoom = String(sz / 100);
+    });
+  }
   function isObj(v) { return v && typeof v === 'object' && !Array.isArray(v); }
   function merge(def, src) {
     var out = {};
@@ -192,10 +212,10 @@
     if (!ROYAL || !decoOn(key)) return '';
     var D = DECO, h = '';
     if (D.mono && D.mono.on !== false) {
-      if (D.mono.kind === 'image' && D.mono.src) h += '<img class="dc-mi" src="' + esc(resolve(D.mono.src)) + '" alt="" draggable="false">';
+      if (D.mono.kind === 'image' && D.mono.src) h += '<img class="dc-mi"' + ZI('royal.deco.mono.src') + ' src="' + esc(resolve(D.mono.src)) + '" alt="" draggable="false">';
       else {
         var L = String(D.mono.letter || firstLetter || '').trim().slice(0, 3);
-        if (L) h += '<span class="dc-m" style="font-family:' + fontOf(D.mono.font) + ';color:' + (hex2rgb(D.mono.color) ? D.mono.color : '#a8832f') + ';font-size:calc(' + (18 * num(D.mono.size, 1, 0.4, 2.5)).toFixed(2) + 'cqw)">' + esc(L) + '</span>';
+        if (L) h += '<span class="dc-m"' + ZA('royal.deco.mono.letter') + ' style="font-family:' + fontOf(D.mono.font) + ';color:' + (hex2rgb(D.mono.color) ? D.mono.color : '#a8832f') + ';font-size:calc(' + (18 * num(D.mono.size, 1, 0.4, 2.5)).toFixed(2) + 'cqw)">' + esc(L) + '</span>';
       }
     }
     if (D.orn && D.orn.on !== false) h += '<img class="dc-o" src="' + esc(decoImg(D.orn.src, 'deco-orn.webp')) + '" alt="" draggable="false">';
@@ -333,6 +353,9 @@
     gift: NOTE_ICONS.gift,
     star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>'
   };
+  /* programme / notes items: the position in the saved list is the editing path (schedule.items.N.title ...) */
+  function SA(c, it, k) { var i = c.schedule.items.indexOf(it); return i < 0 ? '' : ZA('schedule.items.' + i + '.' + k, null, null, k === 'detail' ? 1 : 0, { ask: 1 }); }
+  function NA(c, n) { var i = c.notes.items.indexOf(n); return i < 0 ? '' : ZA('notes.items.' + i + '.text', null, null, 1, { ask: 1 }); }
   function schedSlider(c, items) {
     var S = c.schedule;
     return '<div class="hs" dir="rtl"' + tlStyle(S) + '><div class="hs-track" tabindex="0" role="list">' + items.map(function (it) {
@@ -422,16 +445,16 @@
   function rsvpFormHtml(R, opt) {
     var h = '';
     var site = R.mode === 'site';
-    if (!R.hideName || site) h += '<div><label for="name">' + esc(R.nameLabel) + '</label><input type="text" id="name" name="name" autocomplete="name" required></div>';
+    if (!R.hideName || site) h += '<div><label for="name"' + ZA('rsvp.nameLabel', null, null, 0, { ask: 1 }) + '>' + esc(R.nameLabel) + '</label><input type="text" id="name" name="name" autocomplete="name" required></div>';
     if (!R.hideAttend) {
-      h += '<div>' + (R.hideAttendLabel ? '' : '<span class="lbl" id="att-l">' + esc(R.attendLabel) + '</span>') +
+      h += '<div>' + (R.hideAttendLabel ? '' : '<span class="lbl" id="att-l"' + ZA('rsvp.attendLabel', null, null, 0, { ask: 1 }) + '>' + esc(R.attendLabel) + '</span>') +
         '<div class="choice" role="radiogroup"' + (R.hideAttendLabel ? ' aria-label="' + esc(R.attendLabel) + '"' : ' aria-labelledby="att-l"') + '>' +
-        '<input type="radio" name="att" id="yes" value="yes" checked><label for="yes">' + esc(R.yesLabel) + '</label>' +
-        '<input type="radio" name="att" id="no" value="no"><label for="no">' + esc(R.noLabel) + '</label></div></div>';
+        '<input type="radio" name="att" id="yes" value="yes" checked><label for="yes"' + ZA('rsvp.yesLabel', null, null, 0, { ask: 1 }) + '>' + esc(R.yesLabel) + '</label>' +
+        '<input type="radio" name="att" id="no" value="no"><label for="no"' + ZA('rsvp.noLabel', null, null, 0, { ask: 1 }) + '>' + esc(R.noLabel) + '</label></div></div>';
     }
-    if (R.showGuests !== false) h += '<div id="guestsWrap"><label for="guests">' + esc(R.guestsLabel) + '</label><select id="guests" name="guests">' + opt + '</select></div>';
-    if (!R.hideNote) h += '<div><label for="msg">' + esc(R.noteLabel) + '</label><textarea id="msg" rows="3"></textarea></div>';
-    return h + '<button class="btn gold" type="submit" style="align-self:center">' + esc(site ? R.siteButton : R.button) + '</button>' +
+    if (R.showGuests !== false) h += '<div id="guestsWrap"><label for="guests"' + ZA('rsvp.guestsLabel', null, null, 0, { ask: 1 }) + '>' + esc(R.guestsLabel) + '</label><select id="guests" name="guests">' + opt + '</select></div>';
+    if (!R.hideNote) h += '<div><label for="msg"' + ZA('rsvp.noteLabel', null, null, 0, { ask: 1 }) + '>' + esc(R.noteLabel) + '</label><textarea id="msg" rows="3"></textarea></div>';
+    return h + '<button class="btn gold" type="submit"' + (site ? '' : ZA('rsvp.button', null, null, 0, { ask: 1 })) + ' style="align-self:center">' + esc(site ? R.siteButton : R.button) + '</button>' +
       '<p id="err" role="alert" style="color:#8a2b1a;text-align:center;font-size:17px" hidden>' + esc(R.nameError) + '</p>';
   }
   /* closing text size / position (closing.textScale / textX / textY); undefined or default = untouched */
@@ -453,7 +476,7 @@
     var g = 'linear-gradient(180deg,' + css(mix(rgb, [255, 255, 255], 0.3)) + ',' + css(rgb) + ' 55%,' + css(mix(rgb, [0, 0, 0], 0.28)) + ')';
     var frame = K.frame ? resolve(K.frame) : TPL + 'img/card-frame.webp';
     var nameFont = K.font ? ';font-family:' + fontOf(K.font) : '';
-    var ed = EDIT && K.enabled === true;
+    var ed = K.enabled === true;
     function nm(t, path) { var n = String(t || '').trim(); if (!n) return ''; var k = n.length <= 8 ? 1 : Math.max(0.5, 8 / n.length); return '<span class="cc-n"' + (ed ? ZA(path) : '') + ' style="--k:' + k.toFixed(3) + nameFont + '">' + esc(n) + '</span>'; }
     /* the top letter is optional (empty = none); it can also be a picture. Both can be moved and resized. */
     var L = String(K.letter || '').trim().slice(0, 3);
@@ -571,10 +594,10 @@
     if (!decoOn(key)) return '';
     var D = DECO, h = '';
     if (D.mono && D.mono.on !== false) {
-      if (D.mono.kind === 'image' && D.mono.src) h += '<img class="m" src="' + esc(resolve(D.mono.src)) + '" alt="" draggable="false">';
+      if (D.mono.kind === 'image' && D.mono.src) h += '<img class="m"' + ZI('royal.deco.mono.src') + ' src="' + esc(resolve(D.mono.src)) + '" alt="" draggable="false">';
       else {
         var L = String(D.mono.letter || FL || '').trim().slice(0, 3);
-        if (L) h += '<span class="m m-t" style="font-family:' + fontOf(D.mono.font) + ';color:' + (hex2rgb(D.mono.color) ? D.mono.color : '#111') + ';font-size:' + swPx(25 * num(D.mono.size, 1, 0.4, 2.5)) + '">' + esc(L) + '</span>';
+        if (L) h += '<span class="m m-t"' + ZA('royal.deco.mono.letter') + ' style="font-family:' + fontOf(D.mono.font) + ';color:' + (hex2rgb(D.mono.color) ? D.mono.color : '#111') + ';font-size:' + swPx(25 * num(D.mono.size, 1, 0.4, 2.5)) + '">' + esc(L) + '</span>';
       }
     }
     if (D.orn && D.orn.on !== false) h += '<img class="o" src="' + esc(decoImg(D.orn.src, 'deco-orn.webp')) + '" alt="" width="455" height="58" draggable="false">';
@@ -587,9 +610,9 @@
     if (D.orn && D.orn.on !== false) h += '<img class="o" src="' + esc(decoImg(D.orn.src, 'deco-orn.webp')) + '" alt="" width="455" height="58" draggable="false">';
     return h ? '<div class="pswan" aria-hidden="true">' + h + '</div>' : '';
   }
-  function swTitle(key, t) {
+  function swTitle(key, t, za) {
     var u = (decoOn(key) && DECO.orn && DECO.orn.on !== false && DECO.orn.under !== false) ? '<img class="o2" src="' + esc(decoImg(DECO.orn.src, 'deco-orn.webp')) + '" alt="" width="455" height="58" draggable="false">' : '';
-    return '<h2 class="title"><svg aria-hidden="true"><use href="#swirl"/></svg>' + esc(t) + '<svg aria-hidden="true"><use href="#swirl"/></svg></h2>' + u;
+    return '<h2 class="title"><svg aria-hidden="true"><use href="#swirl"/></svg>' + (za ? '<span' + za + '>' + esc(t) + '</span>' : esc(t)) + '<svg aria-hidden="true"><use href="#swirl"/></svg></h2>' + u;
   }
   var SW_RZ = {
     'rz-tr': ['sw-rz-tr.webp', 277, 404], 'rz-bl': ['sw-rz-bl.webp', 317, 379], 'rz-tl': ['sw-rz-tl.webp', 317, 379]
@@ -610,7 +633,7 @@
   /* the map button is always shown: your link if there is one, otherwise a Google Maps search for the venue and address */
   function swMapBtn(L2) {
     var u = /^https?:\/\//i.test(L2.mapUrl) ? L2.mapUrl : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([L2.venueEn || L2.venue, L2.address].filter(Boolean).join(' '));
-    return '<a class="btn" href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(L2.mapLabel || 'افتح الخريطة') + '</a>';
+    return '<a class="btn" href="' + esc(u) + '"' + ZA('location.mapLabel', null, null, 0, { ask: 1, link: 'location.mapUrl' }) + ' target="_blank" rel="noopener">' + esc(L2.mapLabel || 'افتح الخريطة') + '</a>';
   }
   function swansBody(c, start, dateText, FL) {
     var R = c.royal, kinds = swKinds(R), CP = R.customPaper || {}, h = stickersHtml(c.stickers, 'page', 'old'), SEC = '', PT = {};
@@ -619,20 +642,20 @@
     h += swScene(c, dateText);
     if (c.countdown.enabled && start && start.ms) {
       var L = cdLabels(c);
-      PT.countdown = swSec('countdown', kinds.countdown, c.countdown.title, [], swTitle('countdown', c.countdown.title) +
+      PT.countdown = swSec('countdown', kinds.countdown, c.countdown.title, [], swTitle('countdown', c.countdown.title, ZA('countdown.title')) +
         '<div class="count' + cdClass(c) + '" id="count" role="timer" aria-live="off">' + ['d', 'h', 'm', 's'].map(function (id, i) { return '<div class="cell"><b id="' + id + '">00</b><span>' + esc(L[i] || '') + '</span></div>'; }).join('') + '</div><!--SWAN-->', FL, CP);
     }
     var items = c.schedule.items.filter(function (it) { return it && (it.title || it.time); });
     if (c.schedule.enabled && items.length) {
-      PT.schedule = swSec('schedule', kinds.schedule, c.schedule.title, ['rz-tr', 'rz-bl'], swTitle('schedule', c.schedule.title) + (SCHED_SLIDER(c) ? schedSlider(c, items) : '<ul class="tl' + (c.schedule.roseMode === 'glide' ? ' glide-on' : '') + '"' + tlStyle(c.schedule) + '>' + items.map(function (it) {
+      PT.schedule = swSec('schedule', kinds.schedule, c.schedule.title, ['rz-tr', 'rz-bl'], swTitle('schedule', c.schedule.title, ZA('schedule.title')) + (SCHED_SLIDER(c) ? schedSlider(c, items) : '<ul class="tl' + (c.schedule.roseMode === 'glide' ? ' glide-on' : '') + '"' + tlStyle(c.schedule) + '>' + items.map(function (it) {
         var d = !!it.detail;
-        return '<li' + (it.rose && c.schedule.roseMode !== 'glide' ? ' class="rose"' : '') + '><span class="t">' + esc(it.time) + '</span><button class="e' + (d ? '' : ' nd') + '" type="button"' + (d ? ' aria-expanded="false"' : ' tabindex="-1"') + '><span class="nm">' + esc(it.title) + '</span>' +
-          (d ? '<span class="dt"><span>' + nl(it.detail) + '</span></span>' : '') + '</button></li>';
-      }).join('') + '</ul>' + (items.some(function (it) { return it.detail; }) && c.schedule.tip ? '<p class="tip">' + esc(c.schedule.tip) + '</p>' : '')) + '<!--SWAN-->', FL, CP);
+        return '<li' + (it.rose && c.schedule.roseMode !== 'glide' ? ' class="rose"' : '') + '><span class="t"' + SA(c, it, 'time') + '>' + esc(it.time) + '</span><button class="e' + (d ? '' : ' nd') + '" type="button"' + (d ? ' aria-expanded="false"' : ' tabindex="-1"') + '><span class="nm"' + SA(c, it, 'title') + '>' + esc(it.title) + '</span>' +
+          (d ? '<span class="dt"><span' + SA(c, it, 'detail') + '>' + nl(it.detail) + '</span></span>' : '') + '</button></li>';
+      }).join('') + '</ul>' + (items.some(function (it) { return it.detail; }) && c.schedule.tip ? '<p class="tip"' + ZA('schedule.tip', null, null, 0, { ask: 1 }) + '>' + esc(c.schedule.tip) + '</p>' : '')) + '<!--SWAN-->', FL, CP);
     }
     var L2 = c.location;
     if (L2.enabled && (L2.venue || L2.address || L2.mapUrl)) {
-      PT.location = swSec('location', kinds.location, L2.title, ['rz-tr', 'rz-bl'], swTitle('location', L2.title) + '<div class="card"><svg class="pin" aria-hidden="true"><use href="#pinicon"/></svg>' +
+      PT.location = swSec('location', kinds.location, L2.title, ['rz-tr', 'rz-bl'], swTitle('location', L2.title, ZA('location.title')) + '<div class="card"><svg class="pin" aria-hidden="true"><use href="#pinicon"/></svg>' +
         (L2.venue ? '<p class="venue"' + ZA('location.venue') + (L2.venueLang ? ' dir="ltr" lang="' + esc(L2.venueLang) + '"' : '') + '>' + esc(L2.venue) + '</p>' : '') +
         (L2.venueEn ? '<p class="venue-en" dir="ltr" lang="en">' + esc(L2.venueEn) + '</p>' : '') +
         (L2.address ? '<p class="addr"' + ZA('location.address', null, null, 1) + '>' + nl(L2.address) + '</p>' : '') +
@@ -640,13 +663,13 @@
     }
     var notes = c.notes.items.filter(function (n) { return n && n.text; });
     if (c.notes.enabled && notes.length) {
-      PT.notes = swSec('notes', kinds.notes, c.notes.title, ['rz-tr'], swTitle('notes', c.notes.title) + notes.map(function (n) { return '<p class="note">' + nl(n.text) + '</p>'; }).join('') + '<!--SWAN-->', FL, CP);
+      PT.notes = swSec('notes', kinds.notes, c.notes.title, ['rz-tr'], swTitle('notes', c.notes.title, ZA('notes.title')) + notes.map(function (n) { return '<p class="note"' + NA(c, n) + '>' + nl(n.text) + '</p>'; }).join('') + '<!--SWAN-->', FL, CP);
     }
     var R2 = c.rsvp;
     if (R2.enabled) {
       var max = Math.max(1, Math.min(30, parseInt(R2.maxGuests, 10) || 6)), opt = '';
       for (var i = 1; i <= max; i++) opt += '<option>' + i + '</option>';
-      PT.rsvp = swSec('rsvp', kinds.rsvp, R2.title, ['rz-tl'], (R2.hideTitle ? '' : swTitle('rsvp', R2.title)) + (R2.intro && !R2.hideIntro ? '<p class="note">' + nl(R2.intro) + '</p>' : '') +
+      PT.rsvp = swSec('rsvp', kinds.rsvp, R2.title, ['rz-tl'], (R2.hideTitle ? '' : swTitle('rsvp', R2.title, ZA('rsvp.title'))) + (R2.intro && !R2.hideIntro ? '<p class="note"' + ZA('rsvp.intro', null, null, 1) + '>' + nl(R2.intro) + '</p>' : '') +
         '<form id="rsvp" novalidate>' + rsvpFormHtml(R2, opt) + '</form>' +
         '<p class="thanks" id="thanks" hidden></p>' +
         '<div class="cta" id="cta" hidden><p>' + esc(c.ui.ctaText) + '</p><a class="credit" href="https://www.zaytorainvites.com/" target="_blank" rel="noopener">MADE BY ZAYTORA</a></div><!--SWAN-->', FL, CP);
@@ -820,7 +843,7 @@
     /* countdown */
     if (c.countdown.enabled && start && start.ms) {
       var L = cdLabels(c);
-      PT.countdown = '<section class="' + SEC + '" aria-label="' + esc(c.countdown.title) + '">' + decoTop('countdown', FL) + title(c.countdown.title) +
+      PT.countdown = '<section class="' + SEC + '" aria-label="' + esc(c.countdown.title) + '">' + decoTop('countdown', FL) + title(c.countdown.title, ZA('countdown.title')) +
         '<div class="count' + cdClass(c) + '" id="count" role="timer" aria-live="off">' +
         ['d', 'h', 'm', 's'].map(function (id, i) { return '<div class="cell"><b id="' + id + '">00</b><span>' + esc(L[i] || '') + '</span></div>'; }).join('') +
         '</div>' + decoBottom('countdown') + '</section>';
@@ -839,31 +862,31 @@
     /* schedule */
     var items = c.schedule.items.filter(function (it) { return it && (it.title || it.time); });
     if (c.schedule.enabled && items.length) {
-      PT.schedule = '<section class="' + SEC + '" aria-label="' + esc(c.schedule.title) + '">' + decoTop('schedule', FL) + title(c.schedule.title) + (SCHED_SLIDER(c) ? schedSlider(c, items) : '<ul class="tl' + (c.schedule.roseMode === 'glide' ? ' glide-on' : '') + '"' + tlStyle(c.schedule) + '>' +
+      PT.schedule = '<section class="' + SEC + '" aria-label="' + esc(c.schedule.title) + '">' + decoTop('schedule', FL) + title(c.schedule.title, ZA('schedule.title')) + (SCHED_SLIDER(c) ? schedSlider(c, items) : '<ul class="tl' + (c.schedule.roseMode === 'glide' ? ' glide-on' : '') + '"' + tlStyle(c.schedule) + '>' +
         items.map(function (it) {
-          return '<li' + (it.rose && c.schedule.roseMode !== 'glide' ? ' class="rose"' : '') + '><span class="t">' + esc(it.time) + '</span><button class="e" type="button" aria-expanded="false"><span class="nm">' + esc(it.title) + '</span>' +
-            (it.detail ? '<span class="dt"><span>' + nl(it.detail) + '</span></span>' : '') + '</button></li>';
+          return '<li' + (it.rose && c.schedule.roseMode !== 'glide' ? ' class="rose"' : '') + '><span class="t"' + SA(c, it, 'time') + '>' + esc(it.time) + '</span><button class="e" type="button" aria-expanded="false"><span class="nm"' + SA(c, it, 'title') + '>' + esc(it.title) + '</span>' +
+            (it.detail ? '<span class="dt"><span' + SA(c, it, 'detail') + '>' + nl(it.detail) + '</span></span>' : '') + '</button></li>';
         }).join('') + '</ul>' +
-        (items.some(function (it) { return it.detail; }) && c.schedule.tip ? '<p class="tip">' + esc(c.schedule.tip) + '</p>' : '')) + decoBottom('schedule') + '</section>';
+        (items.some(function (it) { return it.detail; }) && c.schedule.tip ? '<p class="tip"' + ZA('schedule.tip', null, null, 0, { ask: 1 }) + '>' + esc(c.schedule.tip) + '</p>' : '')) + decoBottom('schedule') + '</section>';
     }
 
     /* location */
     var L2 = c.location;
     if (L2.enabled && (L2.venue || L2.address || L2.mapUrl)) {
-      PT.location = '<section class="' + SEC + '" aria-label="' + esc(L2.title) + '">' + decoTop('location', FL) + title(L2.title) + '<div class="card">' + (ivory && c.ivory.venueLabel ? '<p class="vlabel"' + ZA('ivory.venueLabel') + '>' + esc(c.ivory.venueLabel) + '</p>' : '') + '<svg class="pin" aria-hidden="true"><use href="#pinicon"/></svg>' +
+      PT.location = '<section class="' + SEC + '" aria-label="' + esc(L2.title) + '">' + decoTop('location', FL) + title(L2.title, ZA('location.title')) + '<div class="card">' + (ivory && c.ivory.venueLabel ? '<p class="vlabel"' + ZA('ivory.venueLabel') + '>' + esc(c.ivory.venueLabel) + '</p>' : '') + '<svg class="pin" aria-hidden="true"><use href="#pinicon"/></svg>' +
         (L2.venue ? '<p class="venue"' + ZA('location.venue') + (L2.venueLang ? ' dir="ltr" lang="' + esc(L2.venueLang) + '"' : '') + '>' + esc(L2.venue) + '</p>' : '') +
         (L2.venueEn ? '<p class="venue-en" dir="ltr" lang="en">' + esc(L2.venueEn) + '</p>' : '') +
         (L2.address ? '<p class="addr"' + ZA('location.address', null, null, 1) + '>' + nl(L2.address) + '</p>' : '') +
-        (/^https?:\/\//i.test(L2.mapUrl) ? '<a class="btn" href="' + esc(L2.mapUrl) + '" target="_blank" rel="noopener">' + esc(L2.mapLabel) + '</a>' : '') +
+        (/^https?:\/\//i.test(L2.mapUrl) ? '<a class="btn" href="' + esc(L2.mapUrl) + '"' + ZA('location.mapLabel', null, null, 0, { ask: 1, link: 'location.mapUrl' }) + ' target="_blank" rel="noopener">' + esc(L2.mapLabel) + '</a>' : '') +
         '</div>' + decoBottom('location') + '</section>';
     }
 
     /* notes */
     var notes = c.notes.items.filter(function (n) { return n && n.text; });
     if (c.notes.enabled && notes.length) {
-      PT.notes = '<section class="' + SEC + '" aria-label="' + esc(c.notes.title) + '">' + decoTop('notes', FL) + fl('fl-side', 'f-side.webp', 194, 682) + title(c.notes.title) + '<div class="rules">' +
+      PT.notes = '<section class="' + SEC + '" aria-label="' + esc(c.notes.title) + '">' + decoTop('notes', FL) + fl('fl-side', 'f-side.webp', 194, 682) + title(c.notes.title, ZA('notes.title')) + '<div class="rules">' +
         notes.map(function (n) {
-          return '<div class="rule-item"><svg viewBox="0 0 24 24" aria-hidden="true">' + (NOTE_ICONS[n.icon] || NOTE_ICONS.info) + '</svg><p>' + nl(n.text) + '</p></div>';
+          return '<div class="rule-item"><svg viewBox="0 0 24 24" aria-hidden="true">' + (NOTE_ICONS[n.icon] || NOTE_ICONS.info) + '</svg><p' + NA(c, n) + '>' + nl(n.text) + '</p></div>';
         }).join('') + '</div>' + decoBottom('notes') + '</section>';
     }
 
@@ -876,7 +899,7 @@
     if (R.enabled) {
       var max = Math.max(1, Math.min(30, parseInt(R.maxGuests, 10) || 6)), opt = '';
       for (var i = 1; i <= max; i++) opt += '<option>' + i + '</option>';
-      PT.rsvp = '<section class="' + SEC + '" aria-label="' + esc(R.title) + '">' + decoTop('rsvp', FL) + (R.hideTitle ? '' : title(R.title)) + (R.intro && !R.hideIntro ? '<p class="note">' + nl(R.intro) + '</p>' : '') +
+      PT.rsvp = '<section class="' + SEC + '" aria-label="' + esc(R.title) + '">' + decoTop('rsvp', FL) + (R.hideTitle ? '' : title(R.title, ZA('rsvp.title'))) + (R.intro && !R.hideIntro ? '<p class="note"' + ZA('rsvp.intro', null, null, 1) + '>' + nl(R.intro) + '</p>' : '') +
         '<form id="rsvp" novalidate>' + rsvpFormHtml(R, opt) + '</form>' +
         '<p class="thanks" id="thanks" hidden></p>' +
         '<div class="cta" id="cta" hidden><p>' + esc(c.ui.ctaText) + '</p><a class="credit" href="https://www.zaytorainvites.com/" target="_blank" rel="noopener">MADE BY ZAYTORA</a></div>' + decoBottom('rsvp') + '</section>';
@@ -918,6 +941,7 @@
     if (opts.keepScroll) setTimeout(function () { root.style.minHeight = ''; }, 60);
 
     wire(c, { start: start, names: names, dateText: dateText, opts: opts });
+    applyZs(c);
     if (EDIT) armEdit();
   }
 
@@ -939,11 +963,15 @@
   }
   function armEdit() {
     var can = (function () { try { var d = document.createElement('div'); d.contentEditable = 'plaintext-only'; return d.contentEditable === 'plaintext-only'; } catch (e) { return false; } })();
-    function ok(path) { return !ALLOWED || ALLOWED.indexOf(path) >= 0; }
+    function ok(path) {
+      if (!ALLOWED) return true;
+      if (ALLOWED.indexOf(path) >= 0) return true;
+      return ALLOWED.some(function (a) { return path.indexOf(a + '.') === 0; }); /* schedule.items.2.title is open when schedule.items is */
+    }
     [].forEach.call(document.querySelectorAll('[data-ze]'), function (e) {
       if (!ok(e.getAttribute('data-ze'))) { e.removeAttribute('contenteditable'); e.classList.remove('ze'); return; }
       /* touch screens: tapping a text asks the studio to open its own input (typing inside a moving page is unreliable there) */
-      if (!COARSE) { e.setAttribute('contenteditable', can ? 'plaintext-only' : 'true'); e.setAttribute('spellcheck', 'false'); }
+      if (!COARSE && !e.hasAttribute('data-za')) { e.setAttribute('contenteditable', can ? 'plaintext-only' : 'true'); e.setAttribute('spellcheck', 'false'); }
       e.classList.add('ze');
     });
     [].forEach.call(document.querySelectorAll('[data-zi]'), function (e) { if (ok(e.getAttribute('data-zi'))) e.classList.add('zi'); else e.classList.remove('zi'); });
@@ -955,7 +983,7 @@
       var el = ze(e.target); if (!el || !el.classList.contains('ze')) return;
       clearTimeout(EDIT_TIMER);
       cur = el.getAttribute('data-ze'); orig = zeValue(cur);
-      toParent({ type: 'zaytora-edit-focus', path: cur, font: el.getAttribute('data-zf') || '', color: el.getAttribute('data-zc') || '', multi: !!el.getAttribute('data-zm') });
+      toParent({ type: 'zaytora-edit-focus', path: cur, link: el.getAttribute('data-zl') || '', multi: !!el.getAttribute('data-zm') });
     });
     document.addEventListener('input', function (e) {
       var el = ze(e.target); if (!el) return;
@@ -986,13 +1014,16 @@
     document.addEventListener('click', function (e) {
       var im = e.target && e.target.closest ? e.target.closest('[data-zi]') : null;
       if (im && !im.classList.contains('zi')) im = null;
-      var tz = COARSE ? ze(e.target) : null;
-      if (tz && tz.classList.contains('ze')) {
+      var tz = ze(e.target);
+      if (tz && tz.classList.contains('ze') && (COARSE || tz.hasAttribute('data-za'))) {
         e.preventDefault(); e.stopPropagation();
         var tp = tz.getAttribute('data-ze');
-        toParent({ type: 'zaytora-edit-focus', path: tp, font: tz.getAttribute('data-zf') || '', color: tz.getAttribute('data-zc') || '', multi: !!tz.getAttribute('data-zm'), ask: true, value: zeValue(tp) });
+        toParent({ type: 'zaytora-edit-focus', path: tp, link: tz.getAttribute('data-zl') || '', multi: !!tz.getAttribute('data-zm'), ask: true, value: zeValue(tp) });
         return;
       }
+      /* links and buttons never fire inside the editor */
+      var lk = e.target && e.target.closest ? e.target.closest('a[href], button[type=submit]') : null;
+      if (lk && !im) { e.preventDefault(); }
       if (im) { e.preventDefault(); e.stopPropagation(); toParent({ type: 'zaytora-pick-image', path: im.getAttribute('data-zi') }); return; }
       if (!ze(e.target)) toParent({ type: 'zaytora-edit-focus', path: null });
     }, true);
@@ -1466,7 +1497,9 @@
             var ks = path.split('.'), o = cfg;
             for (var i = 0; i < ks.length - 1; i++) { if (!o[ks[i]] || typeof o[ks[i]] !== 'object') o[ks[i]] = {}; o = o[ks[i]]; }
             var last = ks[ks.length - 1];
-            if (/^(enabled)$/.test(last) && (v === 'true' || v === 'false')) o[last] = v === 'true'; else o[last] = v;
+            if (/^(enabled)$/.test(last) && (v === 'true' || v === 'false')) o[last] = v === 'true';
+            else if ((path === 'schedule.items' || path === 'notes.items') && v) { try { var arr = JSON.parse(v), old = Array.isArray(o[last]) ? o[last] : []; if (Array.isArray(arr)) o[last] = arr.map(function (x, i) { var m = {}, k; for (k in (old[i] || {})) m[k] = old[i][k]; for (k in x) m[k] = x[k]; return m; }); } catch (er) { /* keep the template's list */ } }
+            else o[last] = v;
             if (path === 'media.music' && v) o.musicEnabled = true;
           });
           render(cfg, { skipCover: skip0, keepScroll: true, noAutoMusic: true });
