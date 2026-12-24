@@ -127,13 +127,16 @@
   /* click-to-edit (customer studio preview only, ?edit=1): editable texts carry data-ze=<config path>, plus the paths of their font / colour */
   var EDIT = false, LIVE = {};
   /* data-zs = style key (font / size / colour overrides, cfg.zs[key]) and is always written; the rest only while editing.
-     ex.ask = a button / label: tapping asks the studio for its text instead of typing in place; ex.link = path of the link it opens */
+     ex.ask = a button / label: tapping asks the studio for its text instead of typing in place; ex.rel = comma list of other paths its controls show */
   function ZA(p, f, col, multi, ex) {
     var a = ' data-zs="' + String(p).replace(/\./g, '_') + '"';
     if (!EDIT) return a;
-    return a + ' data-ze="' + p + '"' + (multi ? ' data-zm="' + multi + '"' : '') + (ex && ex.ask ? ' data-za="1"' : '') + (ex && ex.link ? ' data-zl="' + ex.link + '"' : '');
+    return a + ' data-ze="' + p + '"' + (multi ? ' data-zm="' + multi + '"' : '') + (ex && ex.ask ? ' data-za="1"' : '') + (ex && ex.rel ? ' data-zr="' + ex.rel + '"' : '');
   }
-  function ZI(p) { return EDIT ? ' data-zi="' + p + '"' : ''; }
+  /* a picture the customer can replace: tapping it opens its controls in the studio (rel = other fields shown with it) */
+  function ZI(p, rel) { return EDIT ? ' data-zi="' + p + '"' + (rel ? ' data-zr="' + rel + '"' : '') : ''; }
+  /* links never navigate inside the editor: the address moves to data-href */
+  function HREF(u) { return EDIT ? ' data-href="' + esc(u) + '"' : ' href="' + esc(u) + '"'; }
   /* per-text font / size / colour chosen by the customer (cfg.zs): applied on top of the look, in the final page too */
   function applyZs(c) {
     var Z = c && c.zs;
@@ -212,10 +215,10 @@
     if (!ROYAL || !decoOn(key)) return '';
     var D = DECO, h = '';
     if (D.mono && D.mono.on !== false) {
-      if (D.mono.kind === 'image' && D.mono.src) h += '<img class="dc-mi"' + ZI('royal.deco.mono.src') + ' src="' + esc(resolve(D.mono.src)) + '" alt="" draggable="false">';
+      if (D.mono.kind === 'image' && D.mono.src) h += '<img class="dc-mi"' + ZI('royal.deco.mono.src', 'royal.deco.mono.letter') + ' src="' + esc(resolve(D.mono.src)) + '" alt="" draggable="false">';
       else {
         var L = String(D.mono.letter || firstLetter || '').trim().slice(0, 3);
-        if (L) h += '<span class="dc-m"' + ZA('royal.deco.mono.letter') + ' style="font-family:' + fontOf(D.mono.font) + ';color:' + (hex2rgb(D.mono.color) ? D.mono.color : '#a8832f') + ';font-size:calc(' + (18 * num(D.mono.size, 1, 0.4, 2.5)).toFixed(2) + 'cqw)">' + esc(L) + '</span>';
+        if (L) h += '<span class="dc-m"' + ZA('royal.deco.mono.letter', null, null, 0, { rel: 'royal.deco.mono.src' }) + ' style="font-family:' + fontOf(D.mono.font) + ';color:' + (hex2rgb(D.mono.color) ? D.mono.color : '#a8832f') + ';font-size:calc(' + (18 * num(D.mono.size, 1, 0.4, 2.5)).toFixed(2) + 'cqw)">' + esc(L) + '</span>';
       }
     }
     if (D.orn && D.orn.on !== false) h += '<img class="dc-o" src="' + esc(decoImg(D.orn.src, 'deco-orn.webp')) + '" alt="" draggable="false">';
@@ -454,7 +457,7 @@
     }
     if (R.showGuests !== false) h += '<div id="guestsWrap"><label for="guests"' + ZA('rsvp.guestsLabel', null, null, 0, { ask: 1 }) + '>' + esc(R.guestsLabel) + '</label><select id="guests" name="guests">' + opt + '</select></div>';
     if (!R.hideNote) h += '<div><label for="msg"' + ZA('rsvp.noteLabel', null, null, 0, { ask: 1 }) + '>' + esc(R.noteLabel) + '</label><textarea id="msg" rows="3"></textarea></div>';
-    return h + '<button class="btn gold" type="submit"' + (site ? '' : ZA('rsvp.button', null, null, 0, { ask: 1 })) + ' style="align-self:center">' + esc(site ? R.siteButton : R.button) + '</button>' +
+    return h + '<button class="btn gold" type="submit"' + (site ? '' : ZA('rsvp.button', null, null, 0, { ask: 1, rel: 'rsvp.whatsapp,rsvp.whatsapp2' })) + ' style="align-self:center">' + esc(site ? R.siteButton : R.button) + '</button>' +
       '<p id="err" role="alert" style="color:#8a2b1a;text-align:center;font-size:17px" hidden>' + esc(R.nameError) + '</p>';
   }
   /* closing text size / position (closing.textScale / textX / textY); undefined or default = untouched */
@@ -594,10 +597,10 @@
     if (!decoOn(key)) return '';
     var D = DECO, h = '';
     if (D.mono && D.mono.on !== false) {
-      if (D.mono.kind === 'image' && D.mono.src) h += '<img class="m"' + ZI('royal.deco.mono.src') + ' src="' + esc(resolve(D.mono.src)) + '" alt="" draggable="false">';
+      if (D.mono.kind === 'image' && D.mono.src) h += '<img class="m"' + ZI('royal.deco.mono.src', 'royal.deco.mono.letter') + ' src="' + esc(resolve(D.mono.src)) + '" alt="" draggable="false">';
       else {
         var L = String(D.mono.letter || FL || '').trim().slice(0, 3);
-        if (L) h += '<span class="m m-t"' + ZA('royal.deco.mono.letter') + ' style="font-family:' + fontOf(D.mono.font) + ';color:' + (hex2rgb(D.mono.color) ? D.mono.color : '#111') + ';font-size:' + swPx(25 * num(D.mono.size, 1, 0.4, 2.5)) + '">' + esc(L) + '</span>';
+        if (L) h += '<span class="m m-t"' + ZA('royal.deco.mono.letter', null, null, 0, { rel: 'royal.deco.mono.src' }) + ' style="font-family:' + fontOf(D.mono.font) + ';color:' + (hex2rgb(D.mono.color) ? D.mono.color : '#111') + ';font-size:' + swPx(25 * num(D.mono.size, 1, 0.4, 2.5)) + '">' + esc(L) + '</span>';
       }
     }
     if (D.orn && D.orn.on !== false) h += '<img class="o" src="' + esc(decoImg(D.orn.src, 'deco-orn.webp')) + '" alt="" width="455" height="58" draggable="false">';
@@ -633,7 +636,7 @@
   /* the map button is always shown: your link if there is one, otherwise a Google Maps search for the venue and address */
   function swMapBtn(L2) {
     var u = /^https?:\/\//i.test(L2.mapUrl) ? L2.mapUrl : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([L2.venueEn || L2.venue, L2.address].filter(Boolean).join(' '));
-    return '<a class="btn" href="' + esc(u) + '"' + ZA('location.mapLabel', null, null, 0, { ask: 1, link: 'location.mapUrl' }) + ' target="_blank" rel="noopener">' + esc(L2.mapLabel || 'افتح الخريطة') + '</a>';
+    return '<a class="btn"' + HREF(u) + ZA('location.mapLabel', null, null, 0, { ask: 1, rel: 'location.mapUrl' }) + ' target="_blank" rel="noopener">' + esc(L2.mapLabel || 'افتح الخريطة') + '</a>';
   }
   function swansBody(c, start, dateText, FL) {
     var R = c.royal, kinds = swKinds(R), CP = R.customPaper || {}, h = stickersHtml(c.stickers, 'page', 'old'), SEC = '', PT = {};
@@ -643,7 +646,7 @@
     if (c.countdown.enabled && start && start.ms) {
       var L = cdLabels(c);
       PT.countdown = swSec('countdown', kinds.countdown, c.countdown.title, [], swTitle('countdown', c.countdown.title, ZA('countdown.title')) +
-        '<div class="count' + cdClass(c) + '" id="count" role="timer" aria-live="off">' + ['d', 'h', 'm', 's'].map(function (id, i) { return '<div class="cell"><b id="' + id + '">00</b><span>' + esc(L[i] || '') + '</span></div>'; }).join('') + '</div><!--SWAN-->', FL, CP);
+        '<div class="count' + cdClass(c) + '"' + ZA('event.start', null, null, 0, { ask: 1 }) + ' id="count" role="timer" aria-live="off">' + ['d', 'h', 'm', 's'].map(function (id, i) { return '<div class="cell"><b id="' + id + '">00</b><span>' + esc(L[i] || '') + '</span></div>'; }).join('') + '</div><!--SWAN-->', FL, CP);
     }
     var items = c.schedule.items.filter(function (it) { return it && (it.title || it.time); });
     if (c.schedule.enabled && items.length) {
@@ -844,7 +847,7 @@
     if (c.countdown.enabled && start && start.ms) {
       var L = cdLabels(c);
       PT.countdown = '<section class="' + SEC + '" aria-label="' + esc(c.countdown.title) + '">' + decoTop('countdown', FL) + title(c.countdown.title, ZA('countdown.title')) +
-        '<div class="count' + cdClass(c) + '" id="count" role="timer" aria-live="off">' +
+        '<div class="count' + cdClass(c) + '"' + ZA('event.start', null, null, 0, { ask: 1 }) + ' id="count" role="timer" aria-live="off">' +
         ['d', 'h', 'm', 's'].map(function (id, i) { return '<div class="cell"><b id="' + id + '">00</b><span>' + esc(L[i] || '') + '</span></div>'; }).join('') +
         '</div>' + decoBottom('countdown') + '</section>';
     }
@@ -877,7 +880,7 @@
         (L2.venue ? '<p class="venue"' + ZA('location.venue') + (L2.venueLang ? ' dir="ltr" lang="' + esc(L2.venueLang) + '"' : '') + '>' + esc(L2.venue) + '</p>' : '') +
         (L2.venueEn ? '<p class="venue-en" dir="ltr" lang="en">' + esc(L2.venueEn) + '</p>' : '') +
         (L2.address ? '<p class="addr"' + ZA('location.address', null, null, 1) + '>' + nl(L2.address) + '</p>' : '') +
-        (/^https?:\/\//i.test(L2.mapUrl) ? '<a class="btn" href="' + esc(L2.mapUrl) + '"' + ZA('location.mapLabel', null, null, 0, { ask: 1, link: 'location.mapUrl' }) + ' target="_blank" rel="noopener">' + esc(L2.mapLabel) + '</a>' : '') +
+        (/^https?:\/\//i.test(L2.mapUrl) ? '<a class="btn"' + HREF(L2.mapUrl) + ZA('location.mapLabel', null, null, 0, { ask: 1, rel: 'location.mapUrl' }) + ' target="_blank" rel="noopener">' + esc(L2.mapLabel) + '</a>' : '') +
         '</div>' + decoBottom('location') + '</section>';
     }
 
@@ -983,7 +986,7 @@
       var el = ze(e.target); if (!el || !el.classList.contains('ze')) return;
       clearTimeout(EDIT_TIMER);
       cur = el.getAttribute('data-ze'); orig = zeValue(cur);
-      toParent({ type: 'zaytora-edit-focus', path: cur, link: el.getAttribute('data-zl') || '', multi: !!el.getAttribute('data-zm') });
+      toParent({ type: 'zaytora-edit-focus', path: cur, rel: el.getAttribute('data-zr') || '', multi: !!el.getAttribute('data-zm') });
     });
     document.addEventListener('input', function (e) {
       var el = ze(e.target); if (!el) return;
@@ -1018,13 +1021,13 @@
       if (tz && tz.classList.contains('ze') && (COARSE || tz.hasAttribute('data-za'))) {
         e.preventDefault(); e.stopPropagation();
         var tp = tz.getAttribute('data-ze');
-        toParent({ type: 'zaytora-edit-focus', path: tp, link: tz.getAttribute('data-zl') || '', multi: !!tz.getAttribute('data-zm'), ask: true, value: zeValue(tp) });
+        toParent({ type: 'zaytora-edit-focus', path: tp, rel: tz.getAttribute('data-zr') || '', multi: !!tz.getAttribute('data-zm'), ask: true, value: zeValue(tp) });
         return;
       }
       /* links and buttons never fire inside the editor */
       var lk = e.target && e.target.closest ? e.target.closest('a[href], button[type=submit]') : null;
       if (lk && !im) { e.preventDefault(); }
-      if (im) { e.preventDefault(); e.stopPropagation(); toParent({ type: 'zaytora-pick-image', path: im.getAttribute('data-zi') }); return; }
+      if (im) { e.preventDefault(); e.stopPropagation(); toParent({ type: 'zaytora-edit-focus', path: im.getAttribute('data-zi'), image: true, rel: im.getAttribute('data-zr') || '', ask: true }); return; }
       if (!ze(e.target)) toParent({ type: 'zaytora-edit-focus', path: null });
     }, true);
   }
@@ -1497,9 +1500,10 @@
             var ks = path.split('.'), o = cfg;
             for (var i = 0; i < ks.length - 1; i++) { if (!o[ks[i]] || typeof o[ks[i]] !== 'object') o[ks[i]] = {}; o = o[ks[i]]; }
             var last = ks[ks.length - 1];
-            if (/^(enabled)$/.test(last) && (v === 'true' || v === 'false')) o[last] = v === 'true';
+            if (/^(enabled|musicEnabled)$/.test(last) && (v === 'true' || v === 'false')) o[last] = v === 'true';
             else if ((path === 'schedule.items' || path === 'notes.items') && v) { try { var arr = JSON.parse(v), old = Array.isArray(o[last]) ? o[last] : []; if (Array.isArray(arr)) o[last] = arr.map(function (x, i) { var m = {}, k; for (k in (old[i] || {})) m[k] = old[i][k]; for (k in x) m[k] = x[k]; return m; }); } catch (er) { /* keep the template's list */ } }
             else o[last] = v;
+            if (path === 'royal.deco.mono.src') o.kind = v ? 'image' : 'letter';
             if (path === 'media.music' && v) o.musicEnabled = true;
           });
           render(cfg, { skipCover: skip0, keepScroll: true, noAutoMusic: true });

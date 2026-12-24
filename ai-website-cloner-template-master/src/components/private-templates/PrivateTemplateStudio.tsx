@@ -117,6 +117,18 @@ const COPY = {
     tabStyle: "الخط واللون",
     tabSections: "الأقسام",
     tabMore: "المزيد",
+    tabElement: "العنصر المحدد",
+    tabMusic: "الموسيقى",
+    tabAdvanced: "إعدادات متقدمة",
+    musicTitle: "موسيقى الدعوة",
+    musicHint: "ارفع أغنية (MP3 أو M4A) لتُشغَّل مع الدعوة، واستمع إليها هنا قبل الحفظ.",
+    musicOn: "تشغيل الموسيقى مع الدعوة",
+    musicNone: "لا توجد أغنية مرفوعة بعد. ارفع واحدة لتحل محل الأغنية الافتراضية.",
+    elementHint: "اضغط على أي عنصر في الدعوة (نص، صورة، زر، العدّاد) لتظهر أدواته هنا.",
+    relatedTitle: "إعدادات مرتبطة",
+    dateTitle: "موعد الحفل (يتحدث العدّاد تلقائياً)",
+    imageTitle: "الصورة",
+    splitHandle: "اسحب لأعلى لتكبير أدوات التعديل أو لأسفل لتكبير المعاينة",
     editText: "تعديل النص",
     done: "تم",
     openPanel: "أدوات التعديل",
@@ -211,6 +223,18 @@ const COPY = {
     tabStyle: "Font & colour",
     tabSections: "Sections",
     tabMore: "More",
+    tabElement: "Selected item",
+    tabMusic: "Music",
+    tabAdvanced: "Advanced",
+    musicTitle: "Invitation music",
+    musicHint: "Upload a song (MP3 or M4A) to play with the invitation, and listen to it here before saving.",
+    musicOn: "Play the music with the invitation",
+    musicNone: "No song uploaded yet. Upload one to replace the default song.",
+    elementHint: "Tap any item in the invitation (text, picture, button, countdown) and its tools appear here.",
+    relatedTitle: "Related settings",
+    dateTitle: "Event date (the countdown follows it)",
+    imageTitle: "Picture",
+    splitHandle: "Drag up for bigger tools or down for a bigger preview",
     editText: "Edit text",
     done: "Done",
     openPanel: "Edit tools",
@@ -459,14 +483,14 @@ function FieldInput({
   );
 }
 
-type EditSel = { path: string; link: string; multi: boolean; ask: boolean } | null;
+type EditSel = { path: string; rel: string[]; multi: boolean; ask: boolean; image: boolean } | null;
 type ListItem = Record<string, string>;
-type SheetSize = "sm" | "md" | "lg";
+type TabKey = "element" | "sections" | "program" | "music" | "advanced";
 
 const styleKey = (path: string) => `zs.${path.replace(/\./g, "_")}`;
 const ITEM_RE = /^(schedule|notes)\.items\.(\d+)\.(time|title|detail|text)$/;
 const AR_DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
-const SHEET_HEIGHT: Record<SheetSize, string> = { sm: "34vh", md: "58vh", lg: "86vh" };
+const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 
 function parseList(raw: string | undefined): ListItem[] {
   try {
@@ -697,27 +721,22 @@ function CopyEditor({
   const [advanced, setAdvanced] = useState(false);
   const [sel, setSel] = useState<EditSel>(null);
   const [frameKey, setFrameKey] = useState(0);
-  const [imageBusy, setImageBusy] = useState(false);
   // Preview with the opening cover or straight on the content. Off by default: while editing, the cover would
   // cover the page again after every save; switching it on shows the invitation the way a guest first sees it.
   const [withCover, setWithCover] = useState(false);
-  // Phones: the tools live in a sheet opened from a floating button; a tap on a text opens a small editing sheet.
+  // Phones: a full-screen editor, the preview on top and the tools below, with a draggable handle between them.
   const [isMobile, setIsMobile] = useState(false);
-  const [sheetOpen, setSheetOpen] = useState(false);
-  const [sheetSize, setSheetSize] = useState<SheetSize>("md");
-  const [tab, setTab] = useState<"style" | "sections" | "program" | "more">("style");
-  const [textSheet, setTextSheet] = useState(false);
-  const [kbOffset, setKbOffset] = useState(0);
-  const [fabPos, setFabPos] = useState<{ x: number; y: number } | null>(null);
+  const [tab, setTab] = useState<TabKey>("element");
+  const [panelFrac, setPanelFrac] = useState(0.5);
+  const [vv, setVv] = useState<{ top: number; h: number } | null>(null);
   // Desktop: the tools panel can be resized or tucked away to give the preview the whole width.
   const [panelWidth, setPanelWidth] = useState(400);
   const [panelHidden, setPanelHidden] = useState(false);
-  const fabDrag = useRef<{ dx: number; dy: number; sx: number; sy: number; moved: boolean } | null>(null);
-  const sheetDrag = useRef<{ y: number } | null>(null);
+  const splitDrag = useRef(false);
+  const fracRef = useRef(0.5);
+  const mobRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLIFrameElement>(null);
-  const imageRef = useRef<HTMLInputElement>(null);
-  const imagePath = useRef<string | null>(null);
   const liveReady = useRef(false);
   const valuesRef = useRef<Record<string, string>>({});
   const initialRef = useRef<Record<string, string>>({});
@@ -732,27 +751,33 @@ function CopyEditor({
     const w = Number(storeGet("zaytora-studio-panel-width"));
     if (w >= 320 && w <= 720) setPanelWidth(w);
     setPanelHidden(storeGet("zaytora-studio-panel-hidden") === "1");
-    const size = storeGet("zaytora-studio-sheet-size");
-    if (size === "sm" || size === "md" || size === "lg") setSheetSize(size);
+    const split = Number(storeGet("zaytora-studio-split"));
+    if (split >= 0.16 && split <= 0.85) {
+      setPanelFrac(split);
+      fracRef.current = split;
+    }
     return () => mq.removeEventListener("change", apply);
   }, []);
 
-  // Keeps the input sheet above the on-screen keyboard.
+  // Phones: the editor covers the screen and follows the visible area (so the on-screen keyboard never hides the tools).
   useEffect(() => {
-    const vv = window.visualViewport;
-    if (!vv || !textSheet) {
-      setKbOffset(0);
+    if (!isMobile) {
+      setVv(null);
       return;
     }
-    const update = () => setKbOffset(Math.max(0, window.innerHeight - vv.height - vv.offsetTop));
+    const vp = window.visualViewport;
+    const update = () => setVv({ top: vp?.offsetTop ?? 0, h: vp?.height ?? window.innerHeight });
     update();
-    vv.addEventListener("resize", update);
-    vv.addEventListener("scroll", update);
+    vp?.addEventListener("resize", update);
+    vp?.addEventListener("scroll", update);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     return () => {
-      vv.removeEventListener("resize", update);
-      vv.removeEventListener("scroll", update);
+      vp?.removeEventListener("resize", update);
+      vp?.removeEventListener("scroll", update);
+      document.body.style.overflow = prev;
     };
-  }, [textSheet]);
+  }, [isMobile]);
 
   const refreshPreview = useCallback(async () => {
     try {
@@ -770,11 +795,6 @@ function CopyEditor({
     const send: Record<string, string> = {};
     for (const [k, v] of Object.entries(vals)) if (v !== "" || (initialRef.current[k] ?? "") !== "") send[k] = v;
     if (win && liveReady.current) win.postMessage({ type: "zaytora-live-values", values: send }, window.location.origin);
-  }, []);
-
-  const pickImage = useCallback((path: string) => {
-    imagePath.current = path;
-    imageRef.current?.click();
   }, []);
 
   // ----- values (a programme / notes line is addressed as schedule.items.2.title and kept inside the list's JSON) -----
@@ -808,7 +828,7 @@ function CopyEditor({
 
   // a text the page shows from its built-in default has no saved value yet: start the editor from what is on screen
   function seed(path: string, shown: string) {
-    if (ITEM_RE.test(path) || shown === "") return;
+    if (ITEM_RE.test(path) || shown === "" || path === "event.start") return;
     if ((valuesRef.current[path] ?? "") === "" && path in valuesRef.current) {
       valuesRef.current = { ...valuesRef.current, [path]: shown };
       skipEcho.current = true;
@@ -819,7 +839,7 @@ function CopyEditor({
   useEffect(() => {
     function onMsg(e: MessageEvent) {
       if (e.origin !== window.location.origin || e.source !== frameRef.current?.contentWindow) return;
-      const d = e.data as { type?: string; path?: string | null; value?: string; link?: string; multi?: boolean; ask?: boolean } | null;
+      const d = e.data as { type?: string; path?: string | null; value?: string; rel?: string; multi?: boolean; ask?: boolean; image?: boolean } | null;
       if (!d || typeof d.type !== "string") return;
       if (d.type === "zaytora-live-ready") {
         liveReady.current = true;
@@ -834,12 +854,15 @@ function CopyEditor({
           setSel(null);
           return;
         }
-        setSel({ path: d.path, link: d.link ?? "", multi: d.multi === true, ask: d.ask === true });
-        if (d.ask) {
-          if (typeof d.value === "string") seed(d.path, d.value);
-          setTextSheet(true);
-          setSheetOpen(false);
-        }
+        const rel = (d.rel ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+        setSel({ path: d.path, rel, multi: d.multi === true, ask: d.ask === true, image: d.image === true });
+        setTab("element");
+        setPanelFrac((f) => {
+          const n = f < 0.3 ? 0.45 : f;
+          fracRef.current = n;
+          return n;
+        });
+        if (d.ask && typeof d.value === "string") seed(d.path, d.value);
       } else if (d.type === "zaytora-edit-input" && d.path && typeof d.value === "string") {
         valuesRef.current = { ...valuesRef.current, [d.path]: d.value };
         setDirty(true);
@@ -851,14 +874,12 @@ function CopyEditor({
         setValues((prev) => ({ ...prev, [path]: value }));
         setDirty(true);
         setSaved(false);
-      } else if (d.type === "zaytora-pick-image" && d.path) {
-        pickImage(d.path);
       }
     }
     window.addEventListener("message", onMsg);
     return () => window.removeEventListener("message", onMsg);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sendLive, pickImage]);
+  }, [sendLive]);
 
   useEffect(() => {
     valuesRef.current = values;
@@ -891,23 +912,6 @@ function CopyEditor({
   useEffect(() => {
     void load();
   }, [load]);
-
-  async function onImageFile(event: React.ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    const path = imagePath.current;
-    if (!file || !path) return;
-    setImageBusy(true);
-    setError(null);
-    try {
-      const { url } = await uploadPrivateTemplateMedia(file);
-      setValue(path, url);
-    } catch (e) {
-      setError(messageOf(e, t.loadError));
-    } finally {
-      setImageBusy(false);
-    }
-  }
 
   async function save() {
     setSaving(true);
@@ -978,55 +982,64 @@ function CopyEditor({
 
   const paid = copy.paymentStatus === "paid";
   const fieldPaths = new Set(copy.fields.map((f) => f.path));
-  const toggles = copy.fields.filter((f) => f.type === "toggle");
+  const toggles = copy.fields.filter((f) => f.type === "toggle" && f.group !== "music");
+  const hasMusic = fieldPaths.has("media.music");
   const hasSchedule = fieldPaths.has("schedule.items");
   const hasNotes = fieldPaths.has("notes.items");
   const editUrl = previewUrl ? `${previewUrl}${withCover ? "" : "&nocover=1"}&edit=1` : null;
   const finalUrl = typeof window === "undefined" ? "" : `${window.location.origin}/invites/p/${copy.slug}`;
   const hex = (v: string | undefined) => (v && /^#[0-9a-fA-F]{6}$/.test(v) ? v : "#4a3b30");
   const frameClass = isMobile
-    ? "mx-auto block h-[calc(100dvh-11rem)] min-h-[420px] w-full rounded-2xl border border-border bg-card"
+    ? "block h-full w-full rounded-xl border border-border bg-card"
     : "mx-auto block h-[80vh] min-h-[560px] w-full max-w-[480px] rounded-2xl border border-border bg-card";
 
-  // ----- the selected text: its words (buttons and labels), its link, and font / size / colour for any text -----
+  // ----- the selected element: its own control first (date picker, picture, words), then its related settings, then font / size / colour -----
+  const fieldOf = (p: string) => copy.fields.find((f) => f.path === p);
+  const selField = sel ? fieldOf(sel.path) : undefined;
+  const relFields = sel ? sel.rel.filter((p) => p !== sel.path).map(fieldOf).filter((f): f is PrivateTemplateField => !!f) : [];
+  const isDate = selField?.type === "datetime";
+  const textLike = !!sel && !sel.image && !isDate && selField?.type !== "toggle" && selField?.type !== "image";
   const sk = sel ? styleKey(sel.path) : null;
   const fontVal = sk ? values[`${sk}.f`] ?? "" : "";
   const sizeVal = sk ? Number.parseInt(values[`${sk}.s`] || "100", 10) || 100 : 100;
   const colorVal = sk ? values[`${sk}.c`] ?? "" : "";
   const styled = fontVal !== "" || colorVal !== "" || sizeVal !== 100;
-  const selLabel = !sel
-    ? ""
-    : ITEM_RE.test(sel.path)
-      ? t.itemOf
-      : copy.fields.find((f) => f.path === sel.path)?.label ?? t.selectedText;
+  const selLabel = !sel ? "" : ITEM_RE.test(sel.path) ? t.itemOf : selField?.label ?? t.selectedText;
+  const fieldRow = (f: PrivateTemplateField) => (
+    <div key={f.path} className="space-y-1.5">
+      <span className="block text-xs font-medium text-muted-foreground">{f.label}</span>
+      <FieldInput field={f} value={values[f.path] ?? ""} onChange={(v) => setValue(f.path, v)} fontOptions={copy.fontOptions} t={t} />
+    </div>
+  );
 
   const selectionCard = (
-    <div className="space-y-3">
+    <div className="space-y-4">
+      {!sel && <p className="text-xs text-muted-foreground">{t.elementHint}</p>}
       {sel && (
         <p className="text-xs font-semibold text-foreground">
           {t.selected}: <span className="font-normal text-muted-foreground">{selLabel}</span>
         </p>
       )}
-      {sel?.ask &&
+      {sel && sel.image && selField && fieldRow(selField)}
+      {sel && isDate && selField && (
+        <div className="space-y-1.5">
+          <span className="block text-xs font-medium text-muted-foreground">{t.dateTitle}</span>
+          <DateTimeInput value={values[sel.path] ?? ""} onChange={(v) => setValue(sel.path, v)} t={t} />
+        </div>
+      )}
+      {sel && textLike && sel.ask &&
         (sel.multi ? (
           <textarea rows={3} value={getVal(sel.path)} onChange={(e) => setValue(sel.path, e.target.value)} className={smallInput} />
         ) : (
           <input value={getVal(sel.path)} onChange={(e) => setValue(sel.path, e.target.value)} className={smallInput} />
         ))}
-      {sel && sel.link && fieldPaths.has(sel.link) && (
-        <label className="block space-y-1">
-          <span className="text-xs font-medium text-muted-foreground">{t.linkLabel}</span>
-          <input
-            dir="ltr"
-            type="url"
-            placeholder="https://"
-            value={values[sel.link] ?? ""}
-            onChange={(e) => setValue(sel.link, e.target.value)}
-            className={smallInput}
-          />
-        </label>
+      {relFields.length > 0 && (
+        <div className="space-y-3 rounded-xl border border-border/70 p-3">
+          <p className="text-xs font-semibold text-foreground">{t.relatedTitle}</p>
+          {relFields.map(fieldRow)}
+        </div>
       )}
-      {sel ? (
+      {textLike && (
         <div className="space-y-3">
           <label className="block space-y-1">
             <span className="text-xs font-medium text-muted-foreground">{t.fontLabel}</span>
@@ -1042,35 +1055,18 @@ function CopyEditor({
           <div className="flex items-center justify-between gap-3">
             <span className="text-xs font-medium text-muted-foreground">{t.sizeLabel}</span>
             <div className="flex items-center gap-2">
-              <button
-                type="button"
-                aria-label={t.smaller}
-                disabled={sizeVal <= 50}
-                onClick={() => setValue(`${sk}.s`, String(Math.max(50, sizeVal - 10)))}
-                className="size-9 rounded-xl border border-border text-lg leading-none disabled:opacity-30"
-              >
+              <button type="button" aria-label={t.smaller} disabled={sizeVal <= 50} onClick={() => setValue(`${sk}.s`, String(Math.max(50, sizeVal - 10)))} className="size-9 rounded-xl border border-border text-lg leading-none disabled:opacity-30">
                 −
               </button>
               <span className="w-12 text-center text-sm tabular-nums">{sizeVal}%</span>
-              <button
-                type="button"
-                aria-label={t.bigger}
-                disabled={sizeVal >= 250}
-                onClick={() => setValue(`${sk}.s`, String(Math.min(250, sizeVal + 10)))}
-                className="size-9 rounded-xl border border-border text-lg leading-none disabled:opacity-30"
-              >
+              <button type="button" aria-label={t.bigger} disabled={sizeVal >= 250} onClick={() => setValue(`${sk}.s`, String(Math.min(250, sizeVal + 10)))} className="size-9 rounded-xl border border-border text-lg leading-none disabled:opacity-30">
                 +
               </button>
             </div>
           </div>
           <label className="flex items-center justify-between gap-3">
             <span className="text-xs font-medium text-muted-foreground">{t.colorLabel}</span>
-            <input
-              type="color"
-              value={hex(colorVal)}
-              onChange={(e) => setValue(`${sk}.c`, e.target.value)}
-              className="h-9 w-16 cursor-pointer rounded-lg border border-border bg-background"
-            />
+            <input type="color" value={hex(colorVal)} onChange={(e) => setValue(`${sk}.c`, e.target.value)} className="h-9 w-16 cursor-pointer rounded-lg border border-border bg-background" />
           </label>
           {styled && (
             <button
@@ -1086,16 +1082,7 @@ function CopyEditor({
             </button>
           )}
         </div>
-      ) : (
-        <p className="text-xs text-muted-foreground">{t.styleHint}</p>
       )}
-    </div>
-  );
-
-  const stylePanel = (
-    <div className="space-y-3 rounded-2xl border border-border bg-card p-4">
-      <h3 className="text-sm font-semibold text-foreground">{t.styleTitle}</h3>
-      {selectionCard}
     </div>
   );
 
@@ -1153,6 +1140,40 @@ function CopyEditor({
     </div>
   );
 
+  const musicField = fieldOf("media.music");
+  const musicOnField = fieldOf("media.musicEnabled");
+  const musicVal = values["media.music"] ?? "";
+  const musicPanel = (
+    <div className="space-y-4 rounded-2xl border border-border bg-card p-4">
+      <h3 className="text-sm font-semibold text-foreground">{t.musicTitle}</h3>
+      <p className="text-xs text-muted-foreground">{t.musicHint}</p>
+      {musicField && (
+        <FieldInput
+          field={musicField}
+          value={musicVal}
+          onChange={(v) => {
+            setValue("media.music", v);
+            if (v && musicOnField) setValue("media.musicEnabled", "true");
+          }}
+          fontOptions={copy.fontOptions}
+          t={t}
+        />
+      )}
+      {!musicVal && <p className="text-xs text-amber-700">{t.musicNone}</p>}
+      {musicOnField && (
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-sm text-foreground">{t.musicOn}</span>
+          <Switch
+            on={(values["media.musicEnabled"] ?? "true") !== "false"}
+            label={t.musicOn}
+            onClick={() => setValue("media.musicEnabled", (values["media.musicEnabled"] ?? "true") === "false" ? "true" : "false")}
+          />
+        </div>
+      )}
+    </div>
+  );
+
+
   const advancedPanel = (
     <div className="rounded-2xl border border-border bg-card p-4">
       <div className="flex items-center justify-between gap-3">
@@ -1165,27 +1186,21 @@ function CopyEditor({
       {advanced && (
         <div className="mt-4 space-y-4 border-t border-border pt-4">
           {copy.fields
-            .filter((f) => f.group !== "styles" && f.group !== "lists")
+            .filter((f) => f.group !== "styles" && f.group !== "lists" && f.group !== "music")
             .map((field, index, all) => (
               <div key={field.path} className="space-y-1.5">
-                {(index === 0 || all[index - 1].group !== field.group) && (
-                  <p className="pt-2 text-xs font-semibold text-foreground">{field.groupLabel}</p>
-                )}
+                {(index === 0 || all[index - 1].group !== field.group) && <p className="pt-2 text-xs font-semibold text-foreground">{field.groupLabel}</p>}
                 <label className="block space-y-1.5">
                   <span className="text-xs font-medium text-muted-foreground">{field.label}</span>
-                  <FieldInput
-                    field={field}
-                    value={values[field.path] ?? ""}
-                    onChange={(v) => setValue(field.path, v)}
-                    fontOptions={copy.fontOptions}
-                    t={t}
-                  />
+                  <FieldInput field={field} value={values[field.path] ?? ""} onChange={(v) => setValue(field.path, v)} fontOptions={copy.fontOptions} t={t} />
                 </label>
               </div>
             ))}
-          <RequestBox slug={slug} t={t} />
         </div>
       )}
+      <div className={advanced ? "mt-4" : "mt-4 border-t border-border pt-4"}>
+        <RequestBox slug={slug} t={t} />
+      </div>
     </div>
   );
 
@@ -1240,49 +1255,23 @@ function CopyEditor({
     <div className={`${frameClass} flex items-center justify-center text-xs text-muted-foreground`}>{t.previewLoading}</div>
   );
 
-  // ----- floating button (phones): a tap opens / closes the tools sheet; it can also be dragged out of the way -----
-  function fabDown(e: React.PointerEvent<HTMLButtonElement>) {
-    const r = e.currentTarget.getBoundingClientRect();
-    fabDrag.current = { dx: e.clientX - r.left, dy: e.clientY - r.top, sx: e.clientX, sy: e.clientY, moved: false };
+  // ----- phones: the handle between the preview and the tools; drag up for bigger tools, down for a bigger preview -----
+  function splitDown(e: React.PointerEvent<HTMLDivElement>) {
+    splitDrag.current = true;
     e.currentTarget.setPointerCapture(e.pointerId);
   }
-  function fabMove(e: React.PointerEvent<HTMLButtonElement>) {
-    const d = fabDrag.current;
-    if (!d) return;
-    if (!d.moved && Math.abs(e.clientX - d.sx) + Math.abs(e.clientY - d.sy) < 8) return;
-    d.moved = true;
-    setFabPos({
-      x: Math.min(Math.max(0, e.clientX - d.dx), window.innerWidth - 56),
-      y: Math.min(Math.max(0, e.clientY - d.dy), window.innerHeight - 56),
-    });
+  function splitMove(e: React.PointerEvent<HTMLDivElement>) {
+    if (!splitDrag.current) return;
+    const r = mobRef.current?.getBoundingClientRect();
+    if (!r || r.height <= 0) return;
+    const f = clamp((r.bottom - e.clientY) / r.height, 0.16, 0.85);
+    fracRef.current = f;
+    setPanelFrac(f);
   }
-  function fabUp() {
-    const d = fabDrag.current;
-    fabDrag.current = null;
-    if (d && !d.moved) setSheetOpen((v) => !v);
-  }
-
-  // ----- the sheet's handle: drag up for a taller sheet, down for a shorter one (down from the shortest closes it) -----
-  function changeSheet(size: SheetSize) {
-    setSheetSize(size);
-    storeSet("zaytora-studio-sheet-size", size);
-  }
-  function handleDown(e: React.PointerEvent<HTMLDivElement>) {
-    sheetDrag.current = { y: e.clientY };
-    e.currentTarget.setPointerCapture(e.pointerId);
-  }
-  function handleUp(e: React.PointerEvent<HTMLDivElement>) {
-    const d = sheetDrag.current;
-    sheetDrag.current = null;
-    if (!d) return;
-    const dy = e.clientY - d.y;
-    const order: SheetSize[] = ["sm", "md", "lg"];
-    const i = order.indexOf(sheetSize);
-    if (dy < -30) changeSheet(order[Math.min(2, i + 1)]);
-    else if (dy > 30) {
-      if (i === 0) setSheetOpen(false);
-      else changeSheet(order[i - 1]);
-    } else changeSheet(order[(i + 1) % 3]);
+  function splitUp() {
+    if (!splitDrag.current) return;
+    splitDrag.current = false;
+    storeSet("zaytora-studio-split", String(fracRef.current));
   }
 
   // ----- desktop panel: drag the divider to resize -----
@@ -1319,18 +1308,6 @@ function CopyEditor({
         ← {t.back}
       </button>
       <div className="flex flex-wrap items-center gap-2">
-        {(isMobile || panelHidden) && (
-          <button
-            type="button"
-            disabled={saving}
-            onClick={() => void save()}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#C8A24A] px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60"
-          >
-            {saving ? t.saving : t.save}
-            {saved && !saving && <CheckIcon className="size-3.5" />}
-            {dirty && !saving && <span className="size-2 rounded-full bg-white" />}
-          </button>
-        )}
         {!isMobile && (
           <button
             type="button"
@@ -1340,13 +1317,9 @@ function CopyEditor({
             {panelHidden ? t.showPanel : t.hidePanel}
           </button>
         )}
-        {!paid && copy.sourceTemplateSlug && !isMobile && (
-          <button
-            type="button"
-            onClick={() => void restart()}
-            className="rounded-xl border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground hover:border-[#C8A24A] hover:text-foreground"
-          >
-            {t.restart}
+        {panelHidden && !isMobile && (
+          <button type="button" disabled={saving} onClick={() => void save()} className="inline-flex items-center gap-1.5 rounded-xl bg-[#C8A24A] px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60">
+            {saving ? t.saving : t.save}
           </button>
         )}
         <span className="rounded-full border border-border px-3 py-1 text-xs text-muted-foreground">{statusLabel(copy.paymentStatus, t)}</span>
@@ -1368,109 +1341,87 @@ function CopyEditor({
     </>
   );
 
-  const hiddenInput = <input ref={imageRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={onImageFile} />;
+  // ----- the tools: a tab bar that never goes away, and below it the tools of the current tab -----
+  const tabs: { key: TabKey; label: string }[] = [
+    { key: "element", label: t.tabElement },
+    ...(toggles.length > 0 ? [{ key: "sections" as const, label: t.tabSections }] : []),
+    ...(hasSchedule || hasNotes ? [{ key: "program" as const, label: t.tabProgram }] : []),
+    ...(hasMusic ? [{ key: "music" as const, label: t.tabMusic }] : []),
+    { key: "advanced", label: t.tabAdvanced },
+  ];
+  const toolsArea = (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex shrink-0 items-center gap-1.5 border-b border-border bg-background p-2">
+        <div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto">
+          {tabs.map((x) => (
+            <button
+              key={x.key}
+              type="button"
+              onClick={() => setTab(x.key)}
+              className={`shrink-0 rounded-xl px-3 py-1.5 text-xs font-semibold ${tab === x.key ? "bg-[#C8A24A] text-white" : "border border-border text-foreground"}`}
+            >
+              {x.label}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          disabled={saving}
+          onClick={() => void save()}
+          className="relative inline-flex shrink-0 items-center gap-1 rounded-xl border border-[#C8A24A] px-3 py-1.5 text-xs font-semibold text-[#A68832] disabled:opacity-60"
+        >
+          {saving ? t.saving : t.save}
+          {saved && !saving && <CheckIcon className="size-3.5" />}
+          {dirty && !saving && <span className="absolute -end-1 -top-1 size-2.5 rounded-full border border-white bg-red-500" />}
+        </button>
+      </div>
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3 pb-10">
+        {tab === "element" && <div className="rounded-2xl border border-border bg-card p-4">{selectionCard}</div>}
+        {tab === "sections" && sectionsPanel}
+        {tab === "program" && programPanel}
+        {tab === "music" && musicPanel}
+        {tab === "advanced" && (
+          <>
+            {savePanel}
+            {advancedPanel}
+            {!paid && copy.sourceTemplateSlug && (
+              <button type="button" onClick={() => void restart()} className="w-full rounded-xl border border-border px-3 py-2 text-sm text-muted-foreground hover:border-[#C8A24A]">
+                {t.restart}
+              </button>
+            )}
+            {payPanel}
+          </>
+        )}
+      </div>
+    </div>
+  );
 
   if (isMobile) {
-    const tabs: { key: "style" | "sections" | "program" | "more"; label: string }[] = [
-      { key: "style", label: t.tabStyle },
-      { key: "sections", label: t.tabSections },
-      ...(hasSchedule || hasNotes ? [{ key: "program" as const, label: t.tabProgram }] : []),
-      { key: "more", label: t.tabMore },
-    ];
     return (
-      <div className="space-y-3">
-        {topBar}
-        {banners}
-        {hiddenInput}
-        {!paid && <p className="text-xs text-muted-foreground">{t.previewNote}</p>}
-        {previewFrame}
-        {imageBusy && <p className="text-center text-xs text-muted-foreground">{t.uploading}</p>}
-
-        {sheetOpen && (
-          <div
-            className="fixed inset-x-0 bottom-0 z-[60] flex flex-col rounded-t-3xl border border-border bg-background shadow-2xl"
-            style={{ height: SHEET_HEIGHT[sheetSize] }}
-          >
-            <div
-              role="button"
-              aria-label={t.resizeSheet}
-              onPointerDown={handleDown}
-              onPointerUp={handleUp}
-              style={{ touchAction: "none" }}
-              className="flex shrink-0 cursor-grab justify-center py-3"
-            >
-              <span className="h-1.5 w-12 rounded-full bg-border" />
-            </div>
-            <div className="mx-4 mb-3 flex shrink-0 gap-2">
-              {tabs.map((x) => (
-                <button
-                  key={x.key}
-                  type="button"
-                  onClick={() => setTab(x.key)}
-                  className={`flex-1 rounded-xl px-2 py-2 text-xs font-semibold ${tab === x.key ? "bg-[#C8A24A] text-white" : "border border-border text-foreground"}`}
-                >
-                  {x.label}
-                </button>
-              ))}
-            </div>
-            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-24">
-              {tab === "style" && stylePanel}
-              {tab === "sections" && sectionsPanel}
-              {tab === "program" && programPanel}
-              {tab === "more" && (
-                <>
-                  {savePanel}
-                  {advancedPanel}
-                  {!paid && copy.sourceTemplateSlug && (
-                    <button type="button" onClick={() => void restart()} className="w-full rounded-xl border border-border px-3 py-2 text-sm text-muted-foreground">
-                      {t.restart}
-                    </button>
-                  )}
-                  {payPanel}
-                </>
-              )}
-            </div>
-          </div>
-        )}
-
-        {textSheet && sel && (
-          <div
-            className="fixed inset-x-0 z-[70] max-h-[70vh] space-y-3 overflow-y-auto rounded-t-3xl border border-border bg-background p-4 shadow-2xl"
-            style={{ bottom: kbOffset }}
-          >
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-sm font-semibold text-foreground">{t.editText}</span>
-              <button type="button" onClick={() => setTextSheet(false)} className="rounded-xl bg-[#C8A24A] px-4 py-1.5 text-xs font-semibold text-white">
-                {t.done}
-              </button>
-            </div>
-            {!sel.ask && (
-              <>
-                {sel.multi ? (
-                  <textarea rows={4} value={getVal(sel.path)} onChange={(e) => setValue(sel.path, e.target.value)} className={smallInput} />
-                ) : (
-                  <input value={getVal(sel.path)} onChange={(e) => setValue(sel.path, e.target.value)} className={smallInput} />
-                )}
-              </>
-            )}
-            {selectionCard}
-          </div>
-        )}
-
-        {!textSheet && (
-          <button
-            type="button"
-            aria-label={sheetOpen ? t.closePanel : t.openPanel}
-            onPointerDown={fabDown}
-            onPointerMove={fabMove}
-            onPointerUp={fabUp}
-            style={fabPos ? { left: fabPos.x, top: fabPos.y, touchAction: "none" } : { touchAction: "none" }}
-            className={`fixed z-[80] flex size-14 items-center justify-center rounded-full bg-[#C8A24A] text-xl font-bold text-white shadow-xl ${fabPos ? "" : "bottom-4 end-4"}`}
-          >
-            {sheetOpen ? "×" : "✎"}
-            {dirty && !sheetOpen && <span className="absolute end-1 top-1 size-3 rounded-full border-2 border-white bg-red-500" />}
-          </button>
-        )}
+      <div ref={mobRef} className="fixed inset-x-0 z-[60] flex flex-col bg-background" style={{ top: vv?.top ?? 0, height: vv?.h ?? "100dvh" }}>
+        <div className="shrink-0 space-y-2 px-3 pt-2">
+          {topBar}
+          {banners}
+        </div>
+        <div className="min-h-0 flex-1 px-3 pt-2">{previewFrame}</div>
+        <div
+          role="separator"
+          aria-orientation="horizontal"
+          aria-label={t.splitHandle}
+          onPointerDown={splitDown}
+          onPointerMove={splitMove}
+          onPointerUp={splitUp}
+          onPointerCancel={splitUp}
+          style={{ touchAction: "none" }}
+          className="mt-2 flex shrink-0 cursor-row-resize select-none flex-col items-center justify-center rounded-t-2xl border-x border-t border-border bg-card py-1 text-[#A68832]"
+        >
+          <span className="text-[10px] leading-none">▲</span>
+          <span className="my-0.5 h-1 w-12 rounded-full bg-border" />
+          <span className="text-[10px] leading-none">▼</span>
+        </div>
+        <div className="flex shrink-0 flex-col border-t border-border bg-background" style={{ height: `${panelFrac * 100}%` }}>
+          {toolsArea}
+        </div>
       </div>
     );
   }
@@ -1479,7 +1430,6 @@ function CopyEditor({
     <div className="space-y-4">
       {topBar}
       {banners}
-      {hiddenInput}
 
       <div
         ref={gridRef}
@@ -1490,7 +1440,6 @@ function CopyEditor({
           <p className="rounded-xl bg-[#C8A24A]/10 px-3 py-2 text-xs text-foreground">{t.clickHint}</p>
           {!paid && <p className="text-xs text-muted-foreground">{t.previewNote}</p>}
           {previewFrame}
-          {imageBusy && <p className="text-center text-xs text-muted-foreground">{t.uploading}</p>}
         </div>
 
         {!panelHidden && (
@@ -1504,16 +1453,7 @@ function CopyEditor({
           />
         )}
 
-        {!panelHidden && (
-          <div className="max-h-[calc(100vh-9rem)] space-y-4 overflow-y-auto pe-1">
-            {stylePanel}
-            {toggles.length > 0 && sectionsPanel}
-            {(hasSchedule || hasNotes) && programPanel}
-            {savePanel}
-            {advancedPanel}
-            {payPanel}
-          </div>
-        )}
+        {!panelHidden && <div className="flex max-h-[calc(100vh-9rem)] min-h-[420px] flex-col overflow-hidden rounded-2xl border border-border bg-background">{toolsArea}</div>}
       </div>
     </div>
   );

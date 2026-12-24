@@ -48,6 +48,7 @@ public static partial class PrivateTemplateCatalog
         ["lists"] = "برنامج الحفل والتعليمات",
         ["styles"] = "نمط النص",
         ["deco"] = "زخرفة رأس الصفحة",
+        ["music"] = "الموسيقى",
     };
 
     // The built-in fonts a customer may pick besides the template author's own uploads (royal.customFonts).
@@ -110,7 +111,8 @@ public static partial class PrivateTemplateCatalog
         // media — every look
         new("ogImage", "صورة معاينة الرابط (واتساب)", "image", "media", "all"),
         new("closing.card.img", "الصورة في بطاقة الختام", "image", "media", "closingCard"),
-        new("media.music", "الموسيقى", "audio", "media", "all"),
+        new("media.music", "الموسيقى", "audio", "music", "all"),
+        new("media.musicEnabled", "تشغيل الموسيقى", "toggle", "music", "all"),
 
         // sections: switches the customer may flip (a template lists only the ones it allows)
         new("hero.witnesses.enabled", "الأشابين", "toggle", "sections", "all"),
@@ -185,7 +187,7 @@ public static partial class PrivateTemplateCatalog
 
     // Groups every customer template opens without the admin ticking them one by one: the section switches, the words of
     // titles and buttons, and the programme / notes lists. (Texts, fonts and the rest still follow the template's own list.)
-    public static readonly HashSet<string> AlwaysOpenGroups = ["sections", "labels", "lists", "deco"];
+    public static readonly HashSet<string> AlwaysOpenGroups = ["sections", "labels", "lists", "deco", "music"];
 
     [GeneratedRegex(@"^zs\.([A-Za-z0-9_]{1,60})\.(f|s|c)$")]
     private static partial Regex StylePathPattern();
