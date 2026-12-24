@@ -1998,6 +1998,45 @@ namespace Numinds.Api.Migrations
                     b.ToTable("PrivateInvites");
                 });
 
+            modelBuilder.Entity("Numinds.Api.Models.Entities.PrivateTemplateRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("HandledAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("InviteSlug")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<Guid>("OwnerUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.HasIndex("OwnerUserId", "Status");
+
+                    b.ToTable("PrivateTemplateRequests");
+                });
+
             modelBuilder.Entity("Numinds.Api.Models.Entities.PrivateInviteGuestLink", b =>
                 {
                     b.Property<Guid>("Id")

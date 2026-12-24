@@ -15,7 +15,10 @@ export type TemplateFieldType =
   | "audio"
   | "toggle" // a section switch: value "true" / "false"
   | "font" // a font id: built-in key or "cf:<id>" of an uploaded one
-  | "color"; // #rrggbb
+  | "color" // #rrggbb
+  | "size" // font size in percent, 50-250
+  | "schedule" // the programme: a JSON list [{time,title,detail}]
+  | "notes"; // the notes: a JSON list [{text}]
 
 export interface TemplateFieldCatalogItem {
   path: string;
@@ -133,4 +136,33 @@ export async function uploadPrivateTemplateMedia(file: File): Promise<{ url: str
     throw new ApiError(payload?.message ?? response.statusText, response.status, payload);
   }
   return payload as { url: string };
+}
+
+// A change the customer asks the admin to make ("طلب تعديل").
+export interface PrivateTemplateRequestDto {
+  id: string;
+  inviteSlug: string;
+  inviteTitle: string;
+  message: string;
+  status: "new" | "done";
+  createdAt: string;
+  handledAt?: string | null;
+  ownerEmail?: string | null;
+  ownerName?: string | null;
+}
+
+export function createPrivateTemplateRequest(slug: string, message: string) {
+  return apiClient.post<PrivateTemplateRequestDto>("/private-templates/requests", { slug, message });
+}
+
+export function listMyPrivateTemplateRequests(slug: string) {
+  return apiClient.get<PrivateTemplateRequestDto[]>(`/private-templates/requests/mine?slug=${encodeURIComponent(slug)}`);
+}
+
+export function listPrivateTemplateRequests() {
+  return apiClient.get<PrivateTemplateRequestDto[]>("/private-templates/admin/requests");
+}
+
+export function setPrivateTemplateRequestStatus(id: string, status: "new" | "done") {
+  return apiClient.put<void>(`/private-templates/admin/requests/${encodeURIComponent(id)}`, { status });
 }
