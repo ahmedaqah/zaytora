@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { CheckIcon, CopyIcon, EyeIcon, HeartIcon, UserIcon } from "@/components/icons";
 import { GuestLinksModal } from "./GuestLinksModal";
@@ -13,7 +14,7 @@ import { RsvpResponsesModal } from "./RsvpResponsesModal";
 import { BookReservationsModal } from "./BookReservationsModal";
 
 // Invitations an admin handed over to this account (hand-made ones from the invite builder). The customer can open
-// and share the link and follow the answers, but there is deliberately no edit button: only an admin edits them.
+// and share the link and follow the answers, but an edit button shows only on copies made from a customer template; hand-made ones are edited by an admin.
 const COPY = {
   ar: {
     title: "دعواتي الخاصة",
@@ -28,6 +29,7 @@ const COPY = {
     replies: "رد",
     whatsappMode: "تأكيد الحضور يصلك عبر واتساب",
     paused: "متوقفة مؤقتاً",
+    edit: "تعديل",
     guests: "ضيوفي",
   },
   en: {
@@ -43,6 +45,7 @@ const COPY = {
     replies: "replies",
     whatsappMode: "RSVPs reach you on WhatsApp",
     paused: "Paused",
+    edit: "Edit",
     guests: "My guests",
   },
 };
@@ -127,6 +130,14 @@ export function PrivateInvitesSection({ language }: { language: "ar" | "en" }) {
                 <EyeIcon className="size-4" />
                 {t.preview}
               </a>
+              {row.isCustomerCopy && (
+                <Link
+                  href={`/private-studio?open=${encodeURIComponent(row.slug)}`}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-gold px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-gold/90"
+                >
+                  {t.edit}
+                </Link>
+              )}
               <button
                 type="button"
                 onClick={() => copy(row)}

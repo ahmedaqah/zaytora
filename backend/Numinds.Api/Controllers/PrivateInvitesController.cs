@@ -335,6 +335,7 @@ public partial class PrivateInvitesController(
             EditableFields = ReadEditableFields(row.EditableFieldsJson),
             SourceTemplateSlug = row.SourceTemplateSlug,
             TemplateCoverUrl = row.TemplateCoverUrl,
+            TemplateName = row.TemplateName,
         };
     }
 
@@ -520,6 +521,7 @@ public partial class PrivateInvitesController(
                 BookReservationsCount = bookCounts.TryGetValue(r.Id, out var bookN) ? bookN : 0,
                 IsPaused = r.IsPaused,
                 PaymentStatus = r.PaymentStatus,
+                IsCustomerCopy = r.SourceTemplateSlug != null,
                 UpdatedAt = r.UpdatedAt,
             });
         }

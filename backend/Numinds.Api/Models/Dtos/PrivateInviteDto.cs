@@ -18,6 +18,7 @@ public class PrivateInviteDto
     public List<string> EditableFields { get; set; } = [];
     public string? SourceTemplateSlug { get; set; }
     public string? TemplateCoverUrl { get; set; }
+    public string? TemplateName { get; set; }
 
     // Filled for admins only (GET /api/private-invites): e-mail of the customer account it was handed to, if any.
     public string? OwnerEmail { get; set; }
@@ -106,6 +107,8 @@ public class OwnedPrivateInviteDto
     public int BookReservationsCount { get; set; }
     public bool IsPaused { get; set; }
     public string PaymentStatus { get; set; } = "paid";
+    // True for a copy made from a customer template: the owner may edit it (an admin-built invitation is admin-only).
+    public bool IsCustomerCopy { get; set; }
     public DateTime UpdatedAt { get; set; }
 }
 

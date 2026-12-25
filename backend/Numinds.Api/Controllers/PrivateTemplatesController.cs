@@ -345,6 +345,8 @@ public class PrivateTemplatesController(
         row.IsCustomerTemplate = request.IsTemplate;
         row.EditableFieldsJson = request.IsTemplate ? JsonSerializer.Serialize(fields) : null;
         row.TemplateCoverUrl = newCover;
+        var templateName = request.IsTemplate ? (request.TemplateName ?? string.Empty).Trim() : string.Empty;
+        row.TemplateName = templateName.Length > 0 ? (templateName.Length > 120 ? templateName[..120] : templateName) : null;
         await db.SaveChangesAsync(ct);
 
         if (!string.IsNullOrWhiteSpace(oldCover) && oldCover != newCover)
@@ -376,7 +378,7 @@ public class PrivateTemplatesController(
             cards.Add(new PrivateTemplateCardDto
             {
                 Slug = r.Slug,
-                Title = r.Title,
+                Title = string.IsNullOrWhiteSpace(r.TemplateName) ? r.Title : r.TemplateName,
                 CoverImage = r.TemplateCoverUrl
                     ?? PrivateTemplateCatalog.Read(root, "ogImage")
                     ?? PrivateTemplateCatalog.Read(root, "media.bgPoster")
@@ -428,8 +430,8 @@ public class PrivateTemplatesController(
         {
             Id = Guid.NewGuid(),
             Slug = $"c-{Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(6)).ToLowerInvariant()}",
-            Title = template.Title,
-            ConfigJson = template.ConfigJson,
+            Title = string.IsNullOrWhiteSpace(template.TemplateName) ? template.Title : template.TemplateName,
+            ConfigJson = PrivateCopyActivator.WithSiteRsvp(template.ConfigJson),
             CreatedAt = now,
             UpdatedAt = now,
             OwnerUserId = userId,
@@ -581,12 +583,10 @@ public class PrivateTemplatesController(
         row.ConfigJson = newConfig;
 
         // The card title follows the names, so the owner's list shows who it is for.
-        var n1 = PrivateTemplateCatalog.Read(root, "hero.name1");
-        var n2 = PrivateTemplateCatalog.Read(root, "hero.name2");
-        var names = string.Join(" & ", new[] { n1, n2 }.Where(n => !string.IsNullOrWhiteSpace(n)));
-        if (names.Length > 0)
+        var title = PrivateCopyActivator.TitleFor(root);
+        if (title is not null)
         {
-            row.Title = names.Length > 200 ? names[..200] : names;
+            row.Title = title;
         }
         row.UpdatedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
@@ -634,6 +634,7 @@ public class PrivateTemplatesController(
         var row = await db.PrivateInvites.FirstOrDefaultAsync(i => i.Slug == slug && !i.IsCustomerTemplate && i.SourceTemplateSlug != null, ct);
         if (row is null) return NotFound();
 
+        if (row.PaymentStatus != "paid") await PrivateCopyActivator.ActivateAsync(db, row, ct);
         row.PaymentStatus = "paid";
         row.UpdatedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);

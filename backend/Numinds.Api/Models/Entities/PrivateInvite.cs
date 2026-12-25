@@ -35,6 +35,9 @@ public class PrivateInvite
     // The picture shown on the template's card in the customers' catalog (phone-frame card, like the studio's).
     public string? TemplateCoverUrl { get; set; }
 
+    // The name an admin gives the template for the customers' catalog (home page). Null = use Title.
+    public string? TemplateName { get; set; }
+
     // Set on a customer's copy: the template it was started from.
     public string? SourceTemplateSlug { get; set; }
 

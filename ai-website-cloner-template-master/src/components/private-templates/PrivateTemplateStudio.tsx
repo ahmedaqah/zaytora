@@ -263,11 +263,11 @@ function statusLabel(status: string | undefined, t: Copy) {
   return t.unpaid;
 }
 
-export function PrivateTemplateStudio({ startSlug }: { startSlug?: string } = {}) {
+export function PrivateTemplateStudio({ startSlug, openSlug }: { startSlug?: string; openSlug?: string } = {}) {
   const { language } = useLanguage();
   const t = COPY[language];
   const { user } = useAuth();
-  const [slug, setSlug] = useState<string | null>(null);
+  const [slug, setSlug] = useState<string | null>(openSlug ?? null);
   const [startError, setStartError] = useState<string | null>(null);
   const [starting, setStarting] = useState(Boolean(startSlug));
   const startedRef = useRef(false);
@@ -1046,7 +1046,7 @@ function CopyEditor({
     );
   }
   const fieldPaths = new Set(copy.fields.map((f) => f.path));
-  const toggles = copy.fields.filter((f) => f.type === "toggle" && f.group !== "music");
+  const toggles = copy.fields.filter((f) => f.type === "toggle" && f.group !== "music" && f.group !== "rsvp");
   const hasMusic = fieldPaths.has("media.music");
   const hasSchedule = fieldPaths.has("schedule.items");
   const hasNotes = fieldPaths.has("notes.items");

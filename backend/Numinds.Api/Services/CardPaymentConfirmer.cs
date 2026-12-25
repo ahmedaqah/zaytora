@@ -272,6 +272,7 @@ public class CardPaymentConfirmer(
             {
                 if (status == "paid")
                 {
+                    if (copy.PaymentStatus != "paid") await PrivateCopyActivator.ActivateAsync(db, copy, cancellationToken);
                     copy.PaymentStatus = "paid";
                 }
                 else if (!hasOtherPaidOrder)

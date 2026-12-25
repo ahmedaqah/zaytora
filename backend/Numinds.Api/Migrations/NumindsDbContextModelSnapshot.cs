@@ -1977,6 +1977,10 @@ namespace Numinds.Api.Migrations
                     b.Property<string>("TemplateCoverUrl")
                         .HasColumnType("text");
 
+                    b.Property<string>("TemplateName")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(200)

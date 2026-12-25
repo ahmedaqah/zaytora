@@ -25,6 +25,7 @@ export interface PrivateInviteDto {
   sourceTemplateSlug?: string | null;
   // Picture on a customer template's card.
   templateCoverUrl?: string | null;
+  templateName?: string | null;
 }
 
 // Admin — every saved invitation, newest edit first.
@@ -98,6 +99,8 @@ export interface OwnedPrivateInviteDto {
   bookReservationsCount?: number;
   isPaused?: boolean;
   paymentStatus?: "paid" | "unpaid" | "pending";
+  // a copy made from a customer template: its owner may edit it
+  isCustomerCopy?: boolean;
   updatedAt: string;
 }
 

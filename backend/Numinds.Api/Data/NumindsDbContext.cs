@@ -381,6 +381,7 @@ public class NumindsDbContext(DbContextOptions<NumindsDbContext> options)
         {
             entity.Property(i => i.Slug).HasMaxLength(60).IsRequired();
             entity.Property(i => i.Title).HasMaxLength(200).IsRequired();
+            entity.Property(i => i.TemplateName).HasMaxLength(120);
             entity.Property(i => i.ConfigJson).HasColumnType("text").IsRequired();
             entity.HasIndex(i => i.Slug).IsUnique();
             entity.HasIndex(i => i.OwnerUserId);
