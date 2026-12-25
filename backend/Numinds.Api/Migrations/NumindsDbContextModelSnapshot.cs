@@ -858,6 +858,9 @@ namespace Numinds.Api.Migrations
                     b.Property<Guid?>("InvitationId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("PrivateInviteId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime?>("PaidAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -891,6 +894,8 @@ namespace Numinds.Api.Migrations
                     b.HasIndex("CustomerName");
 
                     b.HasIndex("InvitationId");
+
+                    b.HasIndex("PrivateInviteId");
 
                     b.ToTable("Orders");
                 });
@@ -2293,7 +2298,14 @@ namespace Numinds.Api.Migrations
                         .HasForeignKey("InvitationId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("Numinds.Api.Models.Entities.PrivateInvite", "PrivateInvite")
+                        .WithMany()
+                        .HasForeignKey("PrivateInviteId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.Navigation("Invitation");
+
+                    b.Navigation("PrivateInvite");
                 });
 
             modelBuilder.Entity("Numinds.Api.Models.Entities.RsvpResponse", b =>

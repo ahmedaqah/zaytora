@@ -467,6 +467,7 @@ export type PaymentStatus = "paid" | "pending" | "failed";
 export interface OrderDto {
   id: string;
   invitationId: string;
+  privateSlug?: string | null;
   customerName: string;
   customerEmail: string;
   qrEnabled: boolean;
@@ -493,6 +494,8 @@ export interface OrderDto {
 // currency/convertedAmount are only what the customer was shown, for the receipt.
 export interface CreateOrderRequest {
   invitationId: string;
+  // Set (with an empty invitationId) when the order buys a customer-template copy instead of a studio invitation.
+  privateSlug?: string | null;
   customerName: string;
   customerEmail: string;
   enableQrEntry: boolean;

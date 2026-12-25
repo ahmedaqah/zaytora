@@ -17,6 +17,11 @@ public class Order
     public Guid? InvitationId { get; set; }
     public Invitation? Invitation { get; set; }
 
+    // Set when the order buys a customer's copy of a customer template (see PrivateTemplatesController) instead of a
+    // studio invitation: confirming the payment then marks that copy paid. Nullable + SetNull like InvitationId.
+    public Guid? PrivateInviteId { get; set; }
+    public PrivateInvite? PrivateInvite { get; set; }
+
     public string CustomerName { get; set; } = string.Empty;
     public string CustomerEmail { get; set; } = string.Empty;
 

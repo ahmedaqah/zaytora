@@ -5,6 +5,8 @@ public class OrderDto
 {
     public string Id { get; set; } = string.Empty;
     public string InvitationId { get; set; } = string.Empty;
+    // The customer-template copy this order pays for (its slug), when it is one.
+    public string? PrivateSlug { get; set; }
     public string CustomerName { get; set; } = string.Empty;
     public string CustomerEmail { get; set; } = string.Empty;
     public bool QrEnabled { get; set; }
@@ -35,6 +37,8 @@ public class OrderDto
 public class CreateOrderRequest
 {
     public string InvitationId { get; set; } = string.Empty;
+    // Set instead of InvitationId when the order pays for a customer-template copy (its slug).
+    public string? PrivateSlug { get; set; }
     public string CustomerName { get; set; } = string.Empty;
     public string CustomerEmail { get; set; } = string.Empty;
     public bool EnableQrEntry { get; set; }

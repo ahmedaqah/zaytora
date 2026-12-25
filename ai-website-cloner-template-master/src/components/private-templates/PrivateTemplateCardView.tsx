@@ -17,7 +17,7 @@ export function PrivateTemplateCardView({
   starting: boolean;
   disabled: boolean;
   onSelect: () => void;
-  onPreview: () => void;
+  onPreview?: () => void;
   labels: { select: string; preview: string; starting: string };
 }) {
   return (
@@ -52,14 +52,16 @@ export function PrivateTemplateCardView({
           {starting ? <LoaderIcon className="size-3.5 animate-spin" /> : <ArrowRightIcon className="size-3.5" />}
           {starting ? labels.starting : labels.select}
         </button>
-        <button
-          type="button"
-          onClick={onPreview}
-          className="flex w-full items-center justify-center gap-1 rounded-full bg-[#C8A24A] px-3 py-1.5 text-xs font-medium text-white shadow-sm transition-colors hover:bg-[#B8923A] sm:w-auto"
-        >
-          <EyeIcon className="size-3.5" />
-          {labels.preview}
-        </button>
+        {onPreview && (
+          <button
+            type="button"
+            onClick={onPreview}
+            className="flex w-full items-center justify-center gap-1 rounded-full bg-[#C8A24A] px-3 py-1.5 text-xs font-medium text-white shadow-sm transition-colors hover:bg-[#B8923A] sm:w-auto"
+          >
+            <EyeIcon className="size-3.5" />
+            {labels.preview}
+          </button>
+        )}
       </div>
     </div>
   );

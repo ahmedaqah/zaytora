@@ -104,10 +104,13 @@ const COPY = {
 
 export function PaymentPhase({
   value,
+  privateSlug,
   onBack,
   onOrderCreated,
 }: {
-  value: InvitationDetail;
+  value: Pick<InvitationDetail, "id" | "enableQrEntry" | "qrGuestCount" | "enableGifts">;
+  // Set when the order buys a customer-template copy (no QR / gift add-ons, same price, codes and payment methods).
+  privateSlug?: string;
   onBack: () => void;
   onOrderCreated: (result: OrderCreatedResponse) => void;
 }) {
@@ -165,12 +168,14 @@ export function PaymentPhase({
   // Live preview only — the server independently re-validates the code and
   // computes the authoritative amount when the order is actually created,
   // so a stale/tampered client-side estimate here can't under-charge.
+  const enableQr = !privateSlug && value.enableQrEntry;
+  const enableGifts = !privateSlug && value.enableGifts;
   const guestCount = value.qrGuestCount ?? 50;
-  const qrPriceUsd = value.enableQrEntry ? guestCount * pricing.qrRateUsd : 0;
+  const qrPriceUsd = enableQr ? guestCount * pricing.qrRateUsd : 0;
   const basePriceUsd = appliedDiscount
     ? applyDiscount(pricing.basePriceUsd, appliedDiscount.type, appliedDiscount.value)
     : pricing.basePriceUsd;
-  const giftFeeUsd = value.enableGifts ? basePriceUsd * (pricing.giftFeePercent / 100) : 0;
+  const giftFeeUsd = enableGifts ? basePriceUsd * (pricing.giftFeePercent / 100) : 0;
 
   const { symbol } = CURRENCY_META[currency];
   const baseAmount = convertAmount(usdRates, currency, basePriceUsd);
@@ -221,13 +226,14 @@ export function PaymentPhase({
     setSubmitError(null);
     try {
       const result = await createOrder({
-        invitationId: value.id,
+        invitationId: privateSlug ? "" : value.id,
+        privateSlug: privateSlug ?? null,
         customerName: customerName.trim(),
         customerEmail: customerEmail.trim(),
-        enableQrEntry: value.enableQrEntry,
-        qrGuestCount: value.qrGuestCount,
-        enableGifts: value.enableGifts,
-        giftFeeCoverage: value.enableGifts,
+        enableQrEntry: enableQr,
+        qrGuestCount: enableQr ? value.qrGuestCount : null,
+        enableGifts,
+        giftFeeCoverage: enableGifts,
         promoCode: partnerCode.trim() || null,
         country,
         currency,
@@ -257,7 +263,7 @@ export function PaymentPhase({
       <div className="space-y-5 px-6 py-6">
         {/* Included features */}
         <ul className="space-y-1.5">
-          {t.includedFeatures.map((feature) => (
+          {t.includedFeatures.filter((_, i) => !privateSlug || i === 0 || i === 2).map((feature) => (
             <li key={feature} className="flex items-center gap-2 text-sm text-body-foreground">
               <span className="flex size-4 shrink-0 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400">
                 <CheckIcon className="size-2.5" />
@@ -374,7 +380,7 @@ export function PaymentPhase({
               </span>
             </span>
           </div>
-          {value.enableQrEntry && (
+          {enableQr && (
             <div className="flex items-center justify-between text-sm">
               <span className="text-body-foreground">{t.qrEntry}</span>
               <span dir="ltr" className="text-foreground">

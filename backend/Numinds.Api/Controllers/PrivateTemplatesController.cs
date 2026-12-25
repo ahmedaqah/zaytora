@@ -358,7 +358,7 @@ public class PrivateTemplatesController(
 
     // GET /api/private-templates: the templates a customer can start from.
     [HttpGet]
-    [Authorize]
+    [AllowAnonymous]
     public async Task<ActionResult<IEnumerable<PrivateTemplateCardDto>>> List(CancellationToken ct)
     {
         if (!await CanUseAsync(ct)) return NotFound();
@@ -412,7 +412,8 @@ public class PrivateTemplatesController(
         }
         if (existing.Count > 0)
         {
-            db.PrivateInvites.RemoveRange(existing);
+            // a copy whose order is pending (payment in flight) is never dropped: the confirmation must find it
+            db.PrivateInvites.RemoveRange(existing.Where(i => i.PaymentStatus == "unpaid"));
             await db.SaveChangesAsync(ct);
         }
 
