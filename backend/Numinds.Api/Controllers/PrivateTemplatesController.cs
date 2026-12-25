@@ -604,7 +604,7 @@ public class PrivateTemplatesController(
     // paid yet, or of a template. The page itself is rendered by the website's server, which cannot see the
     // customer's sign-in, so the link carries a signed, expiring token instead.
     [HttpPost("preview-link/{slug}")]
-    [Authorize]
+    [AllowAnonymous] // a visitor of the home page may preview a template (not a copy) before signing in; the global rate limit applies
     public async Task<ActionResult<PrivateTemplatePreviewLinkDto>> PreviewLink(string slug, CancellationToken ct)
     {
         if (!await CanUseAsync(ct)) return NotFound();
@@ -613,7 +613,7 @@ public class PrivateTemplatesController(
         if (row is null) return NotFound();
         // A template can be previewed (watermarked) by anyone who may use the feature, so a customer can look at it
         // before choosing; a copy only by its owner or an admin.
-        if (!row.IsCustomerTemplate && await LoadOwnCopyAsync(slug, track: false, ct) is null)
+        if (!row.IsCustomerTemplate && (User.Identity?.IsAuthenticated != true || await LoadOwnCopyAsync(slug, track: false, ct) is null))
         {
             return NotFound();
         }
