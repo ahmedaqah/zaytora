@@ -356,6 +356,71 @@ public class PrivateTemplatesController(
         return NoContent();
     }
 
+    // POST /api/private-templates/admin/templates/{slug}/safe-copy: a copy of an invitation (or template) with every
+    // personal detail replaced by the same sample values, so it can be shown to the public. The original is not changed,
+    // except that a template flag moves to the safe copy (the customers' copies follow it).
+    [HttpPost("admin/templates/{slug}/safe-copy")]
+    [Authorize(Roles = Roles.Admin)]
+    public async Task<ActionResult<object>> SafeCopy(string slug, CancellationToken ct)
+    {
+        var source = await db.PrivateInvites.FirstOrDefaultAsync(i => i.Slug == slug && i.SourceTemplateSlug == null, ct);
+        if (source is null) return NotFound();
+
+        string config;
+        try
+        {
+            config = PrivateTemplateSanitizer.Sanitize(source.ConfigJson);
+        }
+        catch (JsonException)
+        {
+            return BadRequest(new { message = "The invitation's data could not be read." });
+        }
+
+        string newSlug;
+        do
+        {
+            newSlug = "t-" + Guid.NewGuid().ToString("N")[..8];
+        }
+        while (await db.PrivateInvites.AnyAsync(i => i.Slug == newSlug, ct));
+
+        var wasTemplate = source.IsCustomerTemplate;
+        var name = string.IsNullOrWhiteSpace(source.TemplateName) ? "قالب جديد" : source.TemplateName!;
+        var now = DateTime.UtcNow;
+        var copy = new PrivateInvite
+        {
+            Id = Guid.NewGuid(),
+            Slug = newSlug,
+            // the original title usually carries the real names
+            Title = name,
+            TemplateName = wasTemplate ? source.TemplateName : null,
+            ConfigJson = config,
+            CreatedAt = now,
+            UpdatedAt = now,
+            IsCustomerTemplate = wasTemplate,
+            EditableFieldsJson = wasTemplate ? source.EditableFieldsJson : null,
+            // the card picture is usually a picture of the real invitation: the admin uploads a new one
+            TemplateCoverUrl = null,
+            PaymentStatus = "paid",
+        };
+        db.PrivateInvites.Add(copy);
+
+        if (wasTemplate)
+        {
+            // customers' copies (unpaid or paid) read the editable fields from their source template
+            var followers = await db.PrivateInvites.Where(i => i.SourceTemplateSlug == slug).ToListAsync(ct);
+            foreach (var f in followers) f.SourceTemplateSlug = newSlug;
+
+            source.IsCustomerTemplate = false;
+            source.EditableFieldsJson = null;
+            source.TemplateCoverUrl = null; // the file stays in storage: it may still be shown elsewhere
+            source.TemplateName = null;
+            source.UpdatedAt = now;
+        }
+
+        await db.SaveChangesAsync(ct);
+        return Ok(new { slug = newSlug, wasTemplate });
+    }
+
     // ---- Customer flow ----
 
     // GET /api/private-templates: the templates a customer can start from.

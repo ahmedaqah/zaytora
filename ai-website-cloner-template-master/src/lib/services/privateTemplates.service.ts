@@ -80,6 +80,11 @@ export function markPrivateTemplate(slug: string, isTemplate: boolean, editableF
   });
 }
 
+// Admin — a copy of an invitation with the same sample names, places and numbers in every template (the original is untouched).
+export function createSafeTemplateCopy(slug: string) {
+  return apiClient.post<{ slug: string; wasTemplate: boolean }>(`/private-templates/admin/templates/${encodeURIComponent(slug)}/safe-copy`, {});
+}
+
 export function listPrivateTemplates() {
   return apiClient.get<PrivateTemplateCard[]>("/private-templates");
 }

@@ -5,6 +5,7 @@ import { CheckIcon, ExternalLinkIcon, LoaderIcon, MailIcon, QrCodeIcon, SearchIc
 import { cn } from "@/lib/utils";
 import { findCountry } from "@/lib/countries";
 import { useLanguage } from "@/context/LanguageContext";
+import { createPrivatePreviewLink } from "@/lib/services/privateTemplates.service";
 import { listOrders, updateOrderStatus, deleteOrder, sendOrderReminder } from "@/lib/services/orders.service";
 import { formatUsd } from "@/lib/format";
 import { StatusBadge, type StatusTone } from "@/components/admin/StatusBadge";
@@ -98,6 +99,18 @@ export default function AdminOrdersPage() {
   const [allPaidTotal, setAllPaidTotal] = useState({ revenue: 0, orders: 0 });
   const [loading, setLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+
+  // An order for a customer-template copy: open the copy's preview (watermarked until it is paid, final after).
+  // The window is opened first so the browser does not block it after the request.
+  async function previewPrivate(slug: string) {
+    const w = window.open("", "_blank");
+    try {
+      const { url } = await createPrivatePreviewLink(slug);
+      if (w) w.location.href = url;
+    } catch {
+      w?.close();
+    }
+  }
   const [deletingOrderId, setDeletingOrderId] = useState<string | null>(null);
   const [reminderErrorId, setReminderErrorId] = useState<string | null>(null);
   const loadRequestIdRef = useRef(0);
@@ -317,6 +330,15 @@ export default function AdminOrdersPage() {
                       <ExternalLinkIcon className="size-3.5" />
                       {t.preview}
                     </a>
+                  ) : order.privateSlug ? (
+                    <button
+                      type="button"
+                      onClick={() => void previewPrivate(order.privateSlug!)}
+                      className="inline-flex items-center gap-1.5 text-xs font-medium text-[#C8A24A] hover:text-[#A68832]"
+                    >
+                      <ExternalLinkIcon className="size-3.5" />
+                      {t.preview}
+                    </button>
                   ) : (
                     <span />
                   )}
