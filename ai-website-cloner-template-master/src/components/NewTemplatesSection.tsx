@@ -5,14 +5,15 @@ import { useRouter } from "next/navigation";
 import { PrivateTemplateCardView } from "@/components/private-templates/PrivateTemplateCardView";
 import { useLanguage } from "@/context/LanguageContext";
 import {
+  createPrivatePreviewLink,
   getPrivateTemplatesSettings,
   listPrivateTemplates,
   type PrivateTemplateCard,
 } from "@/lib/services/privateTemplates.service";
 
 const COPY = {
-  ar: { title: "قوالب جديدة 2027", subtitle: "عدّل القالب بنفسك مباشرة على المعاينة، ثم ادفع واحصل على رابط دعوتك.", select: "اختر هذا القالب", preview: "", starting: "جارٍ الفتح..." },
-  en: { title: "New templates 2027", subtitle: "Edit the template yourself right on the preview, then pay and get your invitation link.", select: "Choose this template", preview: "", starting: "Opening..." },
+  ar: { title: "قوالب جديدة 2027", subtitle: "عدّل القالب بنفسك مباشرة على المعاينة، ثم ادفع واحصل على رابط دعوتك.", select: "اختر هذا القالب", preview: "معاينة", starting: "جارٍ الفتح..." },
+  en: { title: "New templates 2027", subtitle: "Edit the template yourself right on the preview, then pay and get your invitation link.", select: "Choose this template", preview: "Preview", starting: "Opening..." },
 };
 
 // Home-page section for the customer templates. It only appears once an admin has switched the customer templates
@@ -45,6 +46,17 @@ export function NewTemplatesSection() {
     router.push(`/private-studio?start=${encodeURIComponent(slug)}`);
   }
 
+  // The window is opened first (a click handler may open one; after an await the browser would block it).
+  function preview(slug: string) {
+    const w = window.open("", "_blank");
+    createPrivatePreviewLink(slug)
+      .then(({ url }) => {
+        if (w) w.location.href = url;
+        else window.location.href = url;
+      })
+      .catch(() => w?.close());
+  }
+
   return (
     <section id="new-templates" className="overflow-hidden py-16">
       <div className="mx-auto max-w-7xl px-4">
@@ -60,6 +72,7 @@ export function NewTemplatesSection() {
               starting={opening === tpl.slug}
               disabled={opening !== null}
               onSelect={() => choose(tpl.slug)}
+              onPreview={() => preview(tpl.slug)}
               labels={t}
             />
           ))}
