@@ -44,6 +44,8 @@ const COPY = {
     safeCopy: "نسخة آمنة (بيانات افتراضية)",
     safeCopyAsk: "ستُنشأ نسخة جديدة من هذه الدعوة بأسماء وأماكن وأرقام افتراضية موحّدة وبلا صور الزبون، وتبقى الدعوة الأصلية كما هي. إن كانت قالباً تنتقل علامة القالب إلى النسخة الآمنة. تذكّر أن ترفع صورة بطاقة جديدة لها. المتابعة؟",
     safeCopyDone: "تم إنشاء النسخة الآمنة. راجعها ثم حدّد اسمها وصورة بطاقتها.",
+    selectAll: "تحديد الكل",
+    selectNone: "إلغاء الكل",
     nameTitle: "اسم القالب كما يظهر في الموقع الرئيسي",
     namePlaceholder: "مثال: ورد ذهبي",
     coverTitle: "صورة بطاقة القالب (تظهر للزبائن في الكتالوج)",
@@ -86,6 +88,8 @@ const COPY = {
     safeCopy: "Safe copy (sample data)",
     safeCopyAsk: "A new copy of this invitation is created with the same sample names, places and numbers and without the customer's pictures. The original stays as it is. If it is a template, the template flag moves to the safe copy. Remember to upload a new card picture for it. Continue?",
     safeCopyDone: "The safe copy was created. Review it, then set its name and card picture.",
+    selectAll: "Select all",
+    selectNone: "Clear all",
     nameTitle: "Template name shown on the home page",
     namePlaceholder: "e.g. Golden rose",
     coverTitle: "Template card picture (shown to customers in the catalog)",
@@ -371,11 +375,49 @@ export default function AdminPrivateTemplatesPage() {
             {editing === invite.slug && (
               <div className="space-y-3 border-t border-border pt-3">
                 <p className="text-xs font-medium text-muted-foreground">{t.chooseFields}</p>
+                {catalog.length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setSelected(new Set(catalog.map((f) => f.path)))}
+                      className="rounded-xl bg-[#C8A24A] px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90"
+                    >
+                      {t.selectAll}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelected(new Set())}
+                      className="rounded-xl border border-border px-3 py-1.5 text-xs font-medium text-foreground hover:border-[#C8A24A]"
+                    >
+                      {t.selectNone}
+                    </button>
+                  </div>
+                )}
                 {catalogError && <p className="text-xs text-red-600">{t.catalogError}</p>}
                 {!catalogError && catalog.length === 0 && <LoaderIcon className="size-4 animate-spin text-muted-foreground" />}
                 {[...new Set(catalog.map((f) => f.group))].map((group) => (
                   <div key={group} className="space-y-2">
-                    <p className="text-xs font-semibold text-foreground">{catalog.find((f) => f.group === group)?.groupLabel}</p>
+                    <div className="flex items-center gap-3">
+                      <p className="text-xs font-semibold text-foreground">{catalog.find((f) => f.group === group)?.groupLabel}</p>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSelected((prev) => {
+                            const paths = catalog.filter((f) => f.group === group).map((f) => f.path);
+                            const all = paths.every((p) => prev.has(p));
+                            const next = new Set(prev);
+                            for (const p of paths) {
+                              if (all) next.delete(p);
+                              else next.add(p);
+                            }
+                            return next;
+                          })
+                        }
+                        className="rounded-lg border border-border px-2 py-0.5 text-[11px] text-muted-foreground hover:border-[#C8A24A] hover:text-foreground"
+                      >
+                        {t.selectAll} / {t.selectNone}
+                      </button>
+                    </div>
                     <div className="grid gap-2 sm:grid-cols-2">
                       {catalog
                         .filter((f) => f.group === group)
