@@ -21,18 +21,27 @@ export function PrivateStudioView() {
   const router = useRouter();
   // ?start=<template slug>: the visitor chose a template on the home page.
   const [startSlug, setStartSlug] = useState<string | undefined>(undefined);
+  // ?open=<slug>: the customer's own invitation (the edit button in the dashboard)
+  const [openSlug, setOpenSlug] = useState<string | undefined>(undefined);
+  const [paramsRead, setParamsRead] = useState(false);
 
   useEffect(() => {
-    const s = new URLSearchParams(window.location.search).get("start");
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+    const q = new URLSearchParams(window.location.search);
+    const s = q.get("start");
+    const o = q.get("open");
+    /* eslint-disable react-hooks/set-state-in-effect */
     if (s) setStartSlug(s);
+    if (o) setOpenSlug(o);
+    setParamsRead(true);
+    /* eslint-enable react-hooks/set-state-in-effect */
   }, []);
 
   useEffect(() => {
-    if (!loading && !user && startSlug) {
-      router.replace(`/login?returnUrl=${encodeURIComponent(`/private-studio?start=${startSlug}`)}`);
+    if (!loading && !user && (startSlug || openSlug)) {
+      const back = startSlug ? `/private-studio?start=${startSlug}` : `/private-studio?open=${openSlug}`;
+      router.replace(`/login?returnUrl=${encodeURIComponent(back)}`);
     }
-  }, [loading, user, startSlug, router]);
+  }, [loading, user, startSlug, openSlug, router]);
 
   useEffect(() => {
     getPrivateTemplatesSettings()
@@ -40,7 +49,7 @@ export function PrivateStudioView() {
       .catch(() => setEnabled(false));
   }, []);
 
-  if (loading || enabled === null) {
+  if (loading || enabled === null || !paramsRead) {
     return (
       <div className="flex min-h-[50vh] items-center justify-center">
         <LoaderIcon className="size-6 animate-spin text-muted-foreground" />
@@ -56,7 +65,7 @@ export function PrivateStudioView() {
   return (
     <div className="mx-auto max-w-5xl space-y-6 px-4 py-10">
       <h1 className="text-2xl font-semibold text-foreground">{t.title}</h1>
-      <PrivateTemplateStudio startSlug={startSlug} />
+      <PrivateTemplateStudio startSlug={startSlug} openSlug={openSlug} />
     </div>
   );
 }

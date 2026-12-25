@@ -53,6 +53,8 @@ public class PrivateTemplateMarkRequest
     public List<string> EditableFields { get; set; } = [];
     // The card picture (an uploaded image URL from our storage); empty / null removes it.
     public string? CoverImageUrl { get; set; }
+    // The name shown for the template on the home page; empty = the invitation's own title.
+    public string? TemplateName { get; set; }
 }
 
 public class PrivateTemplateSettingsDto

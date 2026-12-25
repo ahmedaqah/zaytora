@@ -40,6 +40,8 @@ const COPY = {
     previewMarked: "معاينة بعلامة مائية",
     chooseFields: "الحقول التي يحق للزبون تعديلها",
     catalogError: "تعذّر تحميل قائمة الحقول. أعد تحميل الصفحة وحاول مرة أخرى.",
+    nameTitle: "اسم القالب كما يظهر في الموقع الرئيسي",
+    namePlaceholder: "مثال: ورد ذهبي",
     coverTitle: "صورة بطاقة القالب (تظهر للزبائن في الكتالوج)",
     coverHint: "يفضّل لقطة عمودية جميلة من الدعوة (JPG أو PNG أو WebP).",
     coverUpload: "رفع صورة",
@@ -77,6 +79,8 @@ const COPY = {
     previewMarked: "Watermarked preview",
     chooseFields: "Fields the customer may edit",
     catalogError: "Could not load the field list. Reload the page and try again.",
+    nameTitle: "Template name shown on the home page",
+    namePlaceholder: "e.g. Golden rose",
     coverTitle: "Template card picture (shown to customers in the catalog)",
     coverHint: "A good vertical shot of the invitation works best (JPG, PNG or WebP).",
     coverUpload: "Upload picture",
@@ -176,6 +180,7 @@ export default function AdminPrivateTemplatesPage() {
   const [copies, setCopies] = useState<number | null>(null);
   const [copiesMsg, setCopiesMsg] = useState<string | null>(null);
   const [cover, setCover] = useState("");
+  const [templateName, setTemplateName] = useState("");
   const [coverUploading, setCoverUploading] = useState(false);
   const coverInput = useRef<HTMLInputElement>(null);
 
@@ -212,6 +217,7 @@ export default function AdminPrivateTemplatesPage() {
     setCatalog([]);
     setCatalogError(false);
     setCover(invite.templateCoverUrl ?? "");
+    setTemplateName(invite.templateName ?? "");
     getTemplateFieldCatalog(invite.slug)
       .then((fields) => {
         setCatalog(fields);
@@ -241,7 +247,7 @@ export default function AdminPrivateTemplatesPage() {
   async function saveTemplate(slug: string, isTemplate: boolean) {
     setError(null);
     try {
-      await markPrivateTemplate(slug, isTemplate, isTemplate ? [...selected] : [], isTemplate ? cover : "");
+      await markPrivateTemplate(slug, isTemplate, isTemplate ? [...selected] : [], isTemplate ? cover : "", isTemplate ? templateName : "");
       setEditing(null);
       setSavedSlug(slug);
       await reload();
@@ -299,7 +305,7 @@ export default function AdminPrivateTemplatesPage() {
           <div key={invite.slug} className="space-y-3 rounded-2xl border border-border bg-card p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">
-                <p className="truncate text-sm font-medium text-foreground">{invite.title}</p>
+                <p className="truncate text-sm font-medium text-foreground">{invite.templateName || invite.title}</p>
                 <p dir="ltr" className="text-xs text-muted-foreground">
                   {invite.slug}
                   {invite.isCustomerTemplate ? ` · ${(invite.editableFields ?? []).length} fields` : ""}
@@ -366,6 +372,16 @@ export default function AdminPrivateTemplatesPage() {
                     </div>
                   </div>
                 ))}
+                <div className="space-y-2 border-t border-border pt-3">
+                  <p className="text-xs font-medium text-muted-foreground">{t.nameTitle}</p>
+                  <input
+                    value={templateName}
+                    maxLength={120}
+                    placeholder={t.namePlaceholder}
+                    onChange={(e) => setTemplateName(e.target.value)}
+                    className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground outline-none focus:border-[#C8A24A]"
+                  />
+                </div>
                 <div className="space-y-2 border-t border-border pt-3">
                   <p className="text-xs font-medium text-muted-foreground">{t.coverTitle}</p>
                   <p className="text-xs text-muted-foreground">{t.coverHint}</p>

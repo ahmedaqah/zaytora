@@ -71,11 +71,12 @@ export function getTemplateFieldCatalog(slug: string) {
 }
 
 // Admin — mark / unmark an invitation as a customer template and choose its editable fields.
-export function markPrivateTemplate(slug: string, isTemplate: boolean, editableFields: string[], coverImageUrl: string) {
+export function markPrivateTemplate(slug: string, isTemplate: boolean, editableFields: string[], coverImageUrl: string, templateName = "") {
   return apiClient.put<void>(`/private-templates/admin/templates/${encodeURIComponent(slug)}`, {
     isTemplate,
     editableFields,
     coverImageUrl,
+    templateName,
   });
 }
 

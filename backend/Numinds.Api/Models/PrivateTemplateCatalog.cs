@@ -49,6 +49,8 @@ public static partial class PrivateTemplateCatalog
         ["styles"] = "نمط النص",
         ["deco"] = "زخرفة رأس الصفحة",
         ["music"] = "الموسيقى",
+        ["rsvp"] = "الردود والتهاني",
+        ["link"] = "الرابط ومعاينته",
     };
 
     // The built-in fonts a customer may pick besides the template author's own uploads (royal.customFonts).
@@ -109,10 +111,13 @@ public static partial class PrivateTemplateCatalog
         new("rsvp.whatsapp", "رقم واتساب لتأكيد الحضور", "phone", "closing", "all"),
         new("rsvp.whatsapp2", "رقم واتساب ثانٍ (اختياري)", "phone", "closing", "all"),
         // media — every look
-        new("ogImage", "صورة معاينة الرابط (واتساب)", "image", "media", "all"),
+        new("ogImage", "صورة معاينة الرابط (واتساب)", "image", "link", "all"),
         new("closing.card.img", "الصورة في بطاقة الختام", "image", "media", "closingCard"),
         new("media.music", "الموسيقى", "audio", "music", "all"),
         new("media.musicEnabled", "تشغيل الموسيقى", "toggle", "music", "all"),
+        // replies: "on the site" (answers reach the customer's dashboard) or WhatsApp; wishes = greetings at the end of the page
+        new("rsvp.siteMode", "استقبال الردود عبر الموقع (بدل واتساب)", "toggle", "rsvp", "all"),
+        new("rsvp.showWishes", "عرض التهاني والتبريكات في آخر الدعوة", "toggle", "rsvp", "all"),
 
         // sections: switches the customer may flip (a template lists only the ones it allows)
         new("hero.witnesses.enabled", "الأشابين", "toggle", "sections", "all"),
@@ -187,7 +192,7 @@ public static partial class PrivateTemplateCatalog
 
     // Groups every customer template opens without the admin ticking them one by one: the section switches, the words of
     // titles and buttons, and the programme / notes lists. (Texts, fonts and the rest still follow the template's own list.)
-    public static readonly HashSet<string> AlwaysOpenGroups = ["sections", "labels", "lists", "deco", "music"];
+    public static readonly HashSet<string> AlwaysOpenGroups = ["sections", "labels", "lists", "deco", "music", "rsvp", "link"];
 
     [GeneratedRegex(@"^zs\.([A-Za-z0-9_]{1,60})\.(f|s|c)$")]
     private static partial Regex StylePathPattern();
@@ -329,6 +334,8 @@ public static partial class PrivateTemplateCatalog
 
     public static string? Read(JsonNode? root, string path)
     {
+        // "rsvp.siteMode" is a switch over the stored rsvp.mode ("site" / "whatsapp")
+        if (path == "rsvp.siteMode") return Read(root, "rsvp.mode") == "site" ? "true" : "false";
         var node = root;
         foreach (var key in path.Split('.'))
         {
@@ -379,6 +386,11 @@ public static partial class PrivateTemplateCatalog
                 arr.Add(o);
             }
             cur[keys[^1]] = arr;
+            return;
+        }
+        if (path == "rsvp.siteMode")
+        {
+            if (value.Length > 0) cur["mode"] = value == "true" ? "site" : "whatsapp";
             return;
         }
         if (path == "royal.deco.mono.src")

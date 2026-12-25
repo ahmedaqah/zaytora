@@ -1500,7 +1500,8 @@
             var ks = path.split('.'), o = cfg;
             for (var i = 0; i < ks.length - 1; i++) { if (!o[ks[i]] || typeof o[ks[i]] !== 'object') o[ks[i]] = {}; o = o[ks[i]]; }
             var last = ks[ks.length - 1];
-            if (/^(enabled|musicEnabled)$/.test(last) && (v === 'true' || v === 'false')) o[last] = v === 'true';
+            if (path === 'rsvp.siteMode') o.mode = v === 'true' ? 'site' : 'whatsapp';
+            else if (/^(enabled|musicEnabled|showWishes)$/.test(last) && (v === 'true' || v === 'false')) o[last] = v === 'true';
             else if ((path === 'schedule.items' || path === 'notes.items') && v) { try { var arr = JSON.parse(v), old = Array.isArray(o[last]) ? o[last] : []; if (Array.isArray(arr)) o[last] = arr.map(function (x, i) { var m = {}, k; for (k in (old[i] || {})) m[k] = old[i][k]; for (k in x) m[k] = x[k]; return m; }); } catch (er) { /* keep the template's list */ } }
             else o[last] = v;
             if (path === 'royal.deco.mono.src') o.kind = v ? 'image' : 'letter';
