@@ -300,9 +300,19 @@ public class OrdersController(
             .Include(i => i.Template)
             .ToDictionaryAsync(i => i.Id, cancellationToken);
 
+        var privateIds = orders.Where(o => o.PrivateInviteId.HasValue).Select(o => o.PrivateInviteId!.Value).Distinct().ToList();
+        var privateSlugs = privateIds.Count == 0
+            ? new Dictionary<Guid, string>()
+            : await db.PrivateInvites.AsNoTracking().Where(i => privateIds.Contains(i.Id)).ToDictionaryAsync(i => i.Id, i => i.Slug, cancellationToken);
+
         return Ok(new PagedResult<OrderDto>
         {
-            Items = orders.Select(o => ToDto(o, o.InvitationId is { } id ? invitations.GetValueOrDefault(id) : null)).ToList(),
+            Items = orders.Select(o =>
+            {
+                var dto = ToDto(o, o.InvitationId is { } id ? invitations.GetValueOrDefault(id) : null);
+                if (o.PrivateInviteId is { } pid) dto.PrivateSlug = privateSlugs.GetValueOrDefault(pid);
+                return dto;
+            }).ToList(),
             TotalCount = totalCount,
             Page = page,
             PageSize = pageSize,

@@ -8,6 +8,7 @@ import { ApiError } from "@/lib/api/client";
 import { listPrivateInvites, uploadPrivateInviteMedia, type PrivateInviteDto } from "@/lib/services/privateInvites.service";
 import {
   createPrivatePreviewLink,
+  createSafeTemplateCopy,
   getPrivateTemplatesSettings,
   countPrivateTemplateCopies,
   deletePrivateTemplateCopies,
@@ -40,6 +41,9 @@ const COPY = {
     previewMarked: "معاينة بعلامة مائية",
     chooseFields: "الحقول التي يحق للزبون تعديلها",
     catalogError: "تعذّر تحميل قائمة الحقول. أعد تحميل الصفحة وحاول مرة أخرى.",
+    safeCopy: "نسخة آمنة (بيانات افتراضية)",
+    safeCopyAsk: "ستُنشأ نسخة جديدة من هذه الدعوة بأسماء وأماكن وأرقام افتراضية موحّدة وبلا صور الزبون، وتبقى الدعوة الأصلية كما هي. إن كانت قالباً تنتقل علامة القالب إلى النسخة الآمنة. تذكّر أن ترفع صورة بطاقة جديدة لها. المتابعة؟",
+    safeCopyDone: "تم إنشاء النسخة الآمنة. راجعها ثم حدّد اسمها وصورة بطاقتها.",
     nameTitle: "اسم القالب كما يظهر في الموقع الرئيسي",
     namePlaceholder: "مثال: ورد ذهبي",
     coverTitle: "صورة بطاقة القالب (تظهر للزبائن في الكتالوج)",
@@ -79,6 +83,9 @@ const COPY = {
     previewMarked: "Watermarked preview",
     chooseFields: "Fields the customer may edit",
     catalogError: "Could not load the field list. Reload the page and try again.",
+    safeCopy: "Safe copy (sample data)",
+    safeCopyAsk: "A new copy of this invitation is created with the same sample names, places and numbers and without the customer's pictures. The original stays as it is. If it is a template, the template flag moves to the safe copy. Remember to upload a new card picture for it. Continue?",
+    safeCopyDone: "The safe copy was created. Review it, then set its name and card picture.",
     nameTitle: "Template name shown on the home page",
     namePlaceholder: "e.g. Golden rose",
     coverTitle: "Template card picture (shown to customers in the catalog)",
@@ -256,6 +263,19 @@ export default function AdminPrivateTemplatesPage() {
     }
   }
 
+  async function makeSafeCopy(slug: string) {
+    if (!window.confirm(t.safeCopyAsk)) return;
+    setError(null);
+    try {
+      const { slug: created } = await createSafeTemplateCopy(slug);
+      setSavedSlug(created);
+      await reload();
+      window.alert(t.safeCopyDone);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : t.errorGeneric);
+    }
+  }
+
   async function previewMarked(slug: string) {
     try {
       const { url } = await createPrivatePreviewLink(slug);
@@ -322,6 +342,13 @@ export default function AdminPrivateTemplatesPage() {
                     {t.previewMarked}
                   </button>
                 )}
+                <button
+                  type="button"
+                  onClick={() => void makeSafeCopy(invite.slug)}
+                  className="rounded-xl border border-border px-3 py-1.5 text-xs font-medium hover:border-[#C8A24A]"
+                >
+                  {t.safeCopy}
+                </button>
                 <button
                   type="button"
                   onClick={() => startEditing(invite)}
