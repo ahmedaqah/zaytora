@@ -2,6 +2,7 @@ import { Hero } from "@/components/Hero";
 import { CategoryPills } from "@/components/CategoryPills";
 import { QuoteCarousel } from "@/components/QuoteCarousel";
 import { TemplatesGrid } from "@/components/TemplatesGrid";
+import { NewTemplatesSection } from "@/components/NewTemplatesSection";
 import { FeaturesSection } from "@/components/FeaturesSection";
 import { PricingSection } from "@/components/PricingSection";
 import { PartnersSection } from "@/components/PartnersSection";
@@ -23,6 +24,8 @@ export default function Home() {
           <TemplatesGrid />
         </div>
       </section>
+
+      <NewTemplatesSection />
 
       <FeaturesSection />
       <PricingSection />

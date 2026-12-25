@@ -213,9 +213,12 @@ public class CardPaymentConfirmer(
         // happened through that other, still-paid order.
         // (An order whose invitation was deleted has no InvitationId; it has no "other orders of the same
         // invitation", and EF's null-safe == would otherwise match every other such order.)
-        var hasOtherPaidOrder = order.InvitationId != null && await db.Orders.AnyAsync(
+        var hasOtherPaidOrder = (order.InvitationId != null && await db.Orders.AnyAsync(
             o => o.InvitationId == order.InvitationId && o.Id != order.Id && o.PaymentStatus == "paid",
-            cancellationToken);
+            cancellationToken))
+            || (order.PrivateInviteId != null && await db.Orders.AnyAsync(
+            o => o.PrivateInviteId == order.PrivateInviteId && o.Id != order.Id && o.PaymentStatus == "paid",
+            cancellationToken));
 
         // Credit (or reverse) the referring partner's stats only on an
         // actual paid/not-paid transition — not on every PATCH, so an admin
@@ -258,6 +261,25 @@ public class CardPaymentConfirmer(
                 invitation.Status = "rejected";
             }
             invitation.UpdatedAt = DateTime.UtcNow;
+        }
+
+        // An order for a customer-template copy: confirming it opens the copy (no watermark, public link works);
+        // rejecting it puts the copy back to "unpaid" unless another order for it is still paid.
+        if (order.PrivateInviteId is { } privateId)
+        {
+            var copy = await db.PrivateInvites.FirstOrDefaultAsync(i => i.Id == privateId, cancellationToken);
+            if (copy is not null)
+            {
+                if (status == "paid")
+                {
+                    copy.PaymentStatus = "paid";
+                }
+                else if (!hasOtherPaidOrder)
+                {
+                    copy.PaymentStatus = "unpaid";
+                }
+                copy.UpdatedAt = DateTime.UtcNow;
+            }
         }
 
         await db.SaveChangesAsync(cancellationToken);

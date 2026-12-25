@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
@@ -15,6 +16,7 @@ namespace Numinds.Api.Controllers;
 [Route("api/orders")]
 public class OrdersController(
     NumindsDbContext db,
+    UserManager<ApplicationUser> userManager,
     IEmailSender emailSender,
     IConfiguration configuration,
     IAdminNotifier notifier,
@@ -38,15 +40,45 @@ public class OrdersController(
         CreateOrderRequest request,
         CancellationToken cancellationToken)
     {
-        if (!Guid.TryParse(request.InvitationId, out var invitationId))
+        // A customer-template copy ("قوالب جديدة") is bought through the very same checkout: same price, promo codes,
+        // countries, card / bank, webhook. Only the thing being paid for differs (PrivateInvite instead of Invitation).
+        Invitation? invitation = null;
+        PrivateInvite? privateInvite = null;
+        if (!string.IsNullOrWhiteSpace(request.PrivateSlug))
         {
-            return BadRequest(new { title = "Invalid invitationId." });
-        }
+            var owner = User.Identity?.IsAuthenticated == true ? await userManager.GetUserAsync(User) : null;
+            if (owner is null)
+            {
+                return Unauthorized();
+            }
 
-        var invitation = await db.Invitations.FirstOrDefaultAsync(i => i.Id == invitationId, cancellationToken);
-        if (invitation is null)
+            var ownerId = owner.Id;
+
+            privateInvite = await db.PrivateInvites.FirstOrDefaultAsync(
+                i => i.Slug == request.PrivateSlug && i.OwnerUserId == ownerId && !i.IsCustomerTemplate && i.SourceTemplateSlug != null,
+                cancellationToken);
+            if (privateInvite is null)
+            {
+                return NotFound();
+            }
+
+            if (privateInvite.PaymentStatus == "paid")
+            {
+                return Conflict(new { title = "This invitation has already been paid." });
+            }
+        }
+        else
         {
-            return NotFound();
+            if (!Guid.TryParse(request.InvitationId, out var invitationId))
+            {
+                return BadRequest(new { title = "Invalid invitationId." });
+            }
+
+            invitation = await db.Invitations.FirstOrDefaultAsync(i => i.Id == invitationId, cancellationToken);
+            if (invitation is null)
+            {
+                return NotFound();
+            }
         }
 
         // An already-approved invitation (its id is now handed out freely as
@@ -56,7 +88,7 @@ public class OrdersController(
         // stranger could make of someone else's public link here: spamming
         // pending orders — and, if a promo code is attached, inflating a
         // partner's usage count — against an invitation they don't own.
-        if (invitation.Status is "paid" or "shared")
+        if (invitation is not null && invitation.Status is "paid" or "shared")
         {
             return Conflict(new { title = "This invitation has already been approved." });
         }
@@ -91,21 +123,25 @@ public class OrdersController(
             }
         }
 
-        var qrPrice = request.EnableQrEntry && request.QrGuestCount is > 0
+        // A customer-template copy has no QR entry / gift add-ons: just the base price (with any promo discount).
+        var enableQr = privateInvite is null && request.EnableQrEntry;
+        var enableGifts = privateInvite is null && request.EnableGifts;
+        var qrPrice = enableQr && request.QrGuestCount is > 0
             ? request.QrGuestCount.Value * pricing.QrRateUsd
             : 0m;
-        var giftFee = request.EnableGifts && request.GiftFeeCoverage ? basePrice * (pricing.GiftFeePercent / 100m) : 0m;
+        var giftFee = enableGifts && request.GiftFeeCoverage ? basePrice * (pricing.GiftFeePercent / 100m) : 0m;
         var amountUsd = basePrice + qrPrice + giftFee;
 
         var order = new Order
         {
             Id = Guid.NewGuid(),
-            InvitationId = invitation.Id,
+            InvitationId = invitation?.Id,
+            PrivateInviteId = privateInvite?.Id,
             CustomerName = request.CustomerName,
             CustomerEmail = request.CustomerEmail,
-            QrEnabled = request.EnableQrEntry,
-            QrGuestCount = request.QrGuestCount,
-            GiftFeeCoverage = request.GiftFeeCoverage,
+            QrEnabled = enableQr,
+            QrGuestCount = enableQr ? request.QrGuestCount : null,
+            GiftFeeCoverage = enableGifts && request.GiftFeeCoverage,
             PromoCodeUsed = matchedPartner is not null
                 ? matchedPartner.PromoCode
                 : (string.Equals(promoCode, pricing.PlatformDiscountCode, StringComparison.OrdinalIgnoreCase) ? promoCode : null),
@@ -118,6 +154,12 @@ public class OrdersController(
         };
 
         db.Orders.Add(order);
+        if (privateInvite is not null)
+        {
+            // unpaid -> pending once an order is placed (still watermarked; becomes paid when the order is confirmed)
+            privateInvite.PaymentStatus = "pending";
+            privateInvite.UpdatedAt = DateTime.UtcNow;
+        }
 
         // Partner UsageCount/RevenueUsd are credited when the admin actually
         // confirms the bank transfer (UpdateStatus, below), not here — this
@@ -381,10 +423,21 @@ public class OrdersController(
             return BadRequest(new { title = "Card payment is not available for this order." });
         }
 
-        var invitation = await db.Invitations.AsNoTracking().FirstOrDefaultAsync(i => i.Id == order.InvitationId, cancellationToken);
-        if (invitation is null || invitation.Status is "paid" or "shared")
+        if (order.PrivateInviteId is { } privateId)
         {
-            return Conflict(new { title = "This invitation is no longer waiting for payment." });
+            var copy = await db.PrivateInvites.AsNoTracking().FirstOrDefaultAsync(i => i.Id == privateId, cancellationToken);
+            if (copy is null || copy.PaymentStatus == "paid")
+            {
+                return Conflict(new { title = "This invitation is no longer waiting for payment." });
+            }
+        }
+        else
+        {
+            var invitation = await db.Invitations.AsNoTracking().FirstOrDefaultAsync(i => i.Id == order.InvitationId, cancellationToken);
+            if (invitation is null || invitation.Status is "paid" or "shared")
+            {
+                return Conflict(new { title = "This invitation is no longer waiting for payment." });
+            }
         }
 
         // A checkout this order already started must never be silently replaced: if the customer had paid it
@@ -584,7 +637,12 @@ public class OrdersController(
         var invitation = await db.Invitations.AsNoTracking()
             .Include(i => i.Template)
             .FirstOrDefaultAsync(i => i.Id == order.InvitationId, cancellationToken);
-        return ToDto(order, invitation);
+        var dto = ToDto(order, invitation);
+        if (order.PrivateInviteId is { } privateId)
+        {
+            dto.PrivateSlug = await db.PrivateInvites.AsNoTracking().Where(i => i.Id == privateId).Select(i => i.Slug).FirstOrDefaultAsync(cancellationToken);
+        }
+        return dto;
     }
 
     private static OrderDto ToDto(Order order, Invitation? invitation) => new()

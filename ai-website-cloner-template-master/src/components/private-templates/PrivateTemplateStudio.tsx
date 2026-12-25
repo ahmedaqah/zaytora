@@ -2,10 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckIcon, CopyIcon, EyeIcon, LoaderIcon } from "@/components/icons";
+import { OrderConfirmation } from "@/components/studio/OrderConfirmation";
+import { PaymentPhase } from "@/components/studio/PaymentPhase";
 import { PrivateTemplateCardView } from "@/components/private-templates/PrivateTemplateCardView";
 import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { ApiError } from "@/lib/api/client";
+import type { OrderCreatedResponse } from "@/types/api";
 import { listMyPrivateInvites, type OwnedPrivateInviteDto } from "@/lib/services/privateInvites.service";
 import {
   createPrivatePreviewLink,
@@ -117,6 +120,9 @@ const COPY = {
     tabStyle: "الخط واللون",
     tabSections: "الأقسام",
     tabMore: "المزيد",
+    payShort: "ادفع",
+    payNow: "ادفع واحصل على رابطك النهائي",
+    payNowHint: "ادفع مرة واحدة فتُزال العلامة المائية ويصبح رابط دعوتك جاهزاً للمشاركة. تُحفظ تعديلاتك تلقائياً قبل الدفع.",
     tabElement: "العنصر المحدد",
     tabMusic: "الموسيقى",
     tabAdvanced: "إعدادات متقدمة",
@@ -223,6 +229,9 @@ const COPY = {
     tabStyle: "Font & colour",
     tabSections: "Sections",
     tabMore: "More",
+    payShort: "Pay",
+    payNow: "Pay and get your final link",
+    payNowHint: "Pay once and the watermark is removed and your invitation link is ready to share. Your edits are saved automatically before paying.",
     tabElement: "Selected item",
     tabMusic: "Music",
     tabAdvanced: "Advanced",
@@ -254,19 +263,36 @@ function statusLabel(status: string | undefined, t: Copy) {
   return t.unpaid;
 }
 
-export function PrivateTemplateStudio() {
+export function PrivateTemplateStudio({ startSlug }: { startSlug?: string } = {}) {
   const { language } = useLanguage();
   const t = COPY[language];
   const { user } = useAuth();
   const [slug, setSlug] = useState<string | null>(null);
+  const [startError, setStartError] = useState<string | null>(null);
+  const [starting, setStarting] = useState(Boolean(startSlug));
+  const startedRef = useRef(false);
+
+  // Coming from the home page's "new templates" section: make (or continue) the user's copy and open it straight away.
+  useEffect(() => {
+    if (!startSlug || !user || startedRef.current) return;
+    startedRef.current = true;
+    startPrivateTemplate(startSlug)
+      .then((r) => setSlug(r.slug))
+      .catch((e) => setStartError(messageOf(e, t.loadError)))
+      .finally(() => setStarting(false));
+  }, [startSlug, user, t.loadError]);
 
   if (!user) {
     return <p className="rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground">{t.loginNeeded}</p>;
   }
+  if (starting && user) return <LoaderIcon className="size-6 animate-spin text-muted-foreground" />;
   return slug ? (
     <CopyEditor key={slug} slug={slug} onBack={() => setSlug(null)} onSwitch={setSlug} t={t} isAdmin={user.isAdmin === true} />
   ) : (
-    <TemplatePicker onOpen={setSlug} t={t} />
+    <>
+      {startError && <p className="mb-3 rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{startError}</p>}
+      <TemplatePicker onOpen={setSlug} t={t} />
+    </>
   );
 }
 
@@ -721,6 +747,9 @@ function CopyEditor({
   const [advanced, setAdvanced] = useState(false);
   const [sel, setSel] = useState<EditSel>(null);
   const [frameKey, setFrameKey] = useState(0);
+  // Paying uses the very same checkout as the studio invitations (price, codes, card / bank, automatic confirmation).
+  const [checkout, setCheckout] = useState<"pay" | "done" | null>(null);
+  const [placedOrder, setPlacedOrder] = useState<OrderCreatedResponse | null>(null);
   // Preview with the opening cover or straight on the content. Off by default: while editing, the cover would
   // cover the page again after every save; switching it on shows the invitation the way a guest first sees it.
   const [withCover, setWithCover] = useState(false);
@@ -761,7 +790,7 @@ function CopyEditor({
 
   // Phones: the editor covers the screen and follows the visible area (so the on-screen keyboard never hides the tools).
   useEffect(() => {
-    if (!isMobile) {
+    if (!isMobile || checkout) {
       setVv(null);
       return;
     }
@@ -777,7 +806,7 @@ function CopyEditor({
       vp?.removeEventListener("scroll", update);
       document.body.style.overflow = prev;
     };
-  }, [isMobile]);
+  }, [isMobile, checkout]);
 
   const refreshPreview = useCallback(async () => {
     try {
@@ -913,7 +942,7 @@ function CopyEditor({
     void load();
   }, [load]);
 
-  async function save() {
+  async function save(): Promise<boolean> {
     setSaving(true);
     setError(null);
     setSaved(false);
@@ -928,11 +957,18 @@ function CopyEditor({
       setDirty(false);
       if (copy?.paymentStatus !== "paid") await refreshPreview();
       else setFrameKey((k) => k + 1);
+      return true;
     } catch (e) {
       setError(messageOf(e, t.loadError));
+      return false;
     } finally {
       setSaving(false);
     }
+  }
+
+  async function startCheckout() {
+    if (dirty && !(await save())) return;
+    setCheckout("pay");
   }
 
   async function restart() {
@@ -981,6 +1017,34 @@ function CopyEditor({
   }
 
   const paid = copy.paymentStatus === "paid";
+
+  if (checkout === "pay") {
+    return (
+      <div className="mx-auto max-w-2xl overflow-hidden rounded-2xl border border-border bg-card">
+        <PaymentPhase
+          value={{ id: "", enableQrEntry: false, qrGuestCount: null, enableGifts: false }}
+          privateSlug={slug}
+          onBack={() => setCheckout(null)}
+          onOrderCreated={(result) => {
+            setPlacedOrder(result);
+            setCheckout("done");
+          }}
+        />
+      </div>
+    );
+  }
+  if (checkout === "done" && placedOrder) {
+    return (
+      <div className="mx-auto max-w-2xl overflow-hidden rounded-2xl border border-border bg-card">
+        <OrderConfirmation
+          order={placedOrder.order}
+          paymentSettings={placedOrder.paymentSettings}
+          cardPaymentAvailable={placedOrder.cardPaymentAvailable === true}
+          bankTransferAvailable={placedOrder.bankTransferAvailable !== false}
+        />
+      </div>
+    );
+  }
   const fieldPaths = new Set(copy.fields.map((f) => f.path));
   const toggles = copy.fields.filter((f) => f.type === "toggle" && f.group !== "music");
   const hasMusic = fieldPaths.has("media.music");
@@ -1234,7 +1298,15 @@ function CopyEditor({
   ) : (
     <div className="space-y-3 rounded-2xl border border-border bg-card p-4">
       <h3 className="text-sm font-semibold text-foreground">{t.paymentTitle}</h3>
-      <p className="text-xs text-muted-foreground">{t.paymentSoon}</p>
+      <p className="text-xs text-muted-foreground">{t.payNowHint}</p>
+      <button
+        type="button"
+        disabled={saving}
+        onClick={() => void startCheckout()}
+        className="w-full rounded-xl bg-[#C8A24A] px-4 py-2.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60"
+      >
+        {t.payNow}
+      </button>
       {isAdmin && (
         <button
           type="button"
@@ -1374,6 +1446,16 @@ function CopyEditor({
           {saved && !saving && <CheckIcon className="size-3.5" />}
           {dirty && !saving && <span className="absolute -end-1 -top-1 size-2.5 rounded-full border border-white bg-red-500" />}
         </button>
+        {!paid && (
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => void startCheckout()}
+            className="shrink-0 rounded-xl bg-[#C8A24A] px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60"
+          >
+            {t.payShort}
+          </button>
+        )}
       </div>
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3 pb-10">
         {tab === "element" && <div className="rounded-2xl border border-border bg-card p-4">{selectionCard}</div>}

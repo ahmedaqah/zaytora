@@ -311,6 +311,11 @@ public class NumindsDbContext(DbContextOptions<NumindsDbContext> options)
                 .WithMany()
                 .HasForeignKey(o => o.InvitationId)
                 .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(o => o.PrivateInvite)
+                .WithMany()
+                .HasForeignKey(o => o.PrivateInviteId)
+                .OnDelete(DeleteBehavior.SetNull);
         });
 
         builder.Entity<Partner>(entity =>
