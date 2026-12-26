@@ -50,7 +50,12 @@ type PrivateInvite = {
   // Customer account it was handed to (builder-made invitations only).
   ownerEmail?: string | null;
   paused?: boolean;
+  // which tab it is listed under: hand-made / catalog template / a customer's invitation made from a template
+  kind?: InviteKind;
 };
+
+type InviteKind = "mine" | "template" | "customer";
+const TAB_KEY = "zaytora-admin-private-tab";
 
 const PRIVATE_INVITES: readonly PrivateInvite[] = [
   {
@@ -67,6 +72,11 @@ const COPY = {
   ar: {
     subtitle: "دعوات خاصة مصمّمة يدوياً. لا تظهر في الموقع ولا في محركات البحث، ويفتحها فقط من يملك الرابط.",
     empty: "لا توجد دعوات خاصة بعد.",
+    tabMine: "دعواتي",
+    tabTemplates: "القوالب",
+    tabCustomers: "دعوات الزبائن النشطة",
+    search: "بحث بالاسم أو البريد أو الرابط",
+    emptyTab: "لا توجد دعوات في هذه الخانة.",
     link: "رابط الدعوة",
     copy: "نسخ الرابط",
     copied: "تم النسخ",
@@ -102,6 +112,11 @@ const COPY = {
   en: {
     subtitle: "Hand-built private invitations. Not listed on the site or in search engines; only people with the link can open them.",
     empty: "No private invitations yet.",
+    tabMine: "Mine",
+    tabTemplates: "Templates",
+    tabCustomers: "Active customer invitations",
+    search: "Search by name, e-mail or link",
+    emptyTab: "Nothing in this tab.",
     link: "Invitation link",
     copy: "Copy link",
     copied: "Copied",
@@ -189,6 +204,7 @@ function fromDto(dto: PrivateInviteDto): PrivateInvite {
     venue: str(asRecord(dto.config.location).venue),
     ownerEmail: dto.ownerEmail ?? null,
     paused: dto.isPaused === true,
+    kind: dto.isCustomerTemplate ? "template" : dto.sourceTemplateSlug ? "customer" : "mine",
   };
 }
 
@@ -301,7 +317,34 @@ export default function AdminPrivateInvitesPage() {
     }
   }
 
-  const invites = [...saved, ...PRIVATE_INVITES];
+  const [tab, setTab] = useState<InviteKind>("mine");
+  const [query, setQuery] = useState("");
+  useEffect(() => {
+    try {
+      const v = window.localStorage.getItem(TAB_KEY);
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      if (v === "mine" || v === "template" || v === "customer") setTab(v);
+    } catch {
+      /* the tab simply starts on the first one */
+    }
+  }, []);
+  function pickTab(next: InviteKind) {
+    setTab(next);
+    try {
+      window.localStorage.setItem(TAB_KEY, next);
+    } catch {
+      /* remembering the tab is a convenience only */
+    }
+  }
+
+  const all = [...saved, ...PRIVATE_INVITES];
+  const countOf = (k: InviteKind) => all.filter((i) => (i.kind ?? "mine") === k).length;
+  const q = query.trim().toLowerCase();
+  const invites = all.filter(
+    (i) =>
+      (i.kind ?? "mine") === tab &&
+      (q === "" || [i.title.ar, i.title.en, i.slug, i.ownerEmail ?? ""].some((x) => x.toLowerCase().includes(q))),
+  );
 
   const fullUrl = (path: string) => `${window.location.origin}${path}`;
 
@@ -354,7 +397,36 @@ export default function AdminPrivateInvitesPage() {
       )}
       {error && <p className="text-sm text-destructive">{error}</p>}
       {notice && <p className="text-sm text-[#A68832]">{notice}</p>}
-      {!loading && invites.length === 0 && <p className="text-sm text-muted-foreground">{t.empty}</p>}
+      <div className="flex flex-wrap gap-2">
+        {(
+          [
+            ["mine", t.tabMine],
+            ["template", t.tabTemplates],
+            ["customer", t.tabCustomers],
+          ] as const
+        ).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => pickTab(key)}
+            className={cn(
+              "rounded-xl px-4 py-2 text-sm font-medium transition-colors",
+              tab === key ? "bg-[#C8A24A] text-white" : "border border-border text-foreground hover:border-[#C8A24A]",
+            )}
+          >
+            {label} ({countOf(key)})
+          </button>
+        ))}
+      </div>
+      {tab === "customer" && (
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={t.search}
+          className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground outline-none focus:border-[#C8A24A]"
+        />
+      )}
+      {!loading && invites.length === 0 && <p className="text-sm text-muted-foreground">{all.length === 0 ? t.empty : t.emptyTab}</p>}
 
       <ul className="space-y-4">
         {invites.map((inv) => {
