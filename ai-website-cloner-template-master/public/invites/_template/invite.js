@@ -6,6 +6,7 @@
 (function () {
   'use strict';
 
+  var SELF_V = (function () { var sc = document.currentScript, m = sc && /[?&]v=([^&]+)/.exec(sc.src || ''); return m ? m[1] : '1'; })();
   var TPL = '/invites/_template/';
   var PREVIEW = new URLSearchParams(location.search).get('preview') === '1';
   var BASE = location.pathname.replace(/index\.html$/, '').replace(/\/?$/, '/');
@@ -719,8 +720,42 @@
     return ((c.ivory && c.ivory.pages) || []).filter(function (p) { return p && (p.after || 'rsvp') === key; }).map(function (p) { return ivPage(c, p); }).join('');
   }
 
+  /* ---- "ruby" look (layout.mode = 'ruby'): drawn by /invites/ruby/ruby.js, loaded only when an invitation uses it.
+     This script keeps the shared plumbing (config delivery, live values, click-to-edit, guest links). ---- */
+  var RUBY_PENDING = null, RUBY_LOADING = false;
+  function rubyOff() {
+    var l = document.getElementById('ruby-css'); if (l) l.parentNode.removeChild(l);
+    var f = document.getElementById('ruby-fonts'); if (f) f.parentNode.removeChild(f);
+    document.body.classList.remove('locked');
+    if (document.documentElement.dir === 'ltr' && !document.getElementById('ruby-css')) { /* the ruby look may have flipped the page to left-to-right */ document.documentElement.lang = 'ar'; document.documentElement.dir = 'rtl'; }
+  }
+  function renderRuby(raw, opts) {
+    teardown();
+    document.documentElement.style.overflow = '';
+    RUBY_PENDING = [raw, opts];
+    var go = function () {
+      var a = RUBY_PENDING; if (!a) return; RUBY_PENDING = null;
+      window.ZayRuby.render(a[0], a[1], { edit: EDIT, guest: GUEST, preview: PREVIEW });
+      if (EDIT) armEdit();
+    };
+    if (!document.getElementById('ruby-css')) {
+      var l = document.createElement('link'); l.id = 'ruby-css'; l.rel = 'stylesheet'; l.href = '/invites/ruby/ruby.css?v=' + SELF_V; document.head.appendChild(l);
+      var f = document.createElement('link'); f.id = 'ruby-fonts'; f.rel = 'stylesheet'; f.href = 'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Pinyon+Script&family=Bodoni+Moda:opsz,wght@6..96,600;6..96,800&family=Jost:wght@400;500&family=Amiri:wght@400;700&display=swap'; document.head.appendChild(f);
+    }
+    if (window.ZayRuby) { go(); return; }
+    window.__ZAYTORA_RUBY_READY__ = go;
+    if (RUBY_LOADING) return;
+    RUBY_LOADING = true;
+    window.__ZAYTORA_RUBY_HOSTED__ = true;
+    var sc = document.createElement('script'); sc.src = '/invites/ruby/ruby.js?v=' + SELF_V;
+    sc.onerror = function () { RUBY_LOADING = false; fail('تعذّر تحميل الدعوة. يرجى إعادة المحاولة لاحقاً.'); };
+    document.body.appendChild(sc);
+  }
+
   function render(raw, opts) {
     opts = opts || {};
+    if (raw && raw.layout && raw.layout.mode === 'ruby') { renderRuby(raw, opts); return; }
+    rubyOff();
     teardown();
     var c = merge(DEF, raw || {});
     if (GUEST) { /* personal link: answers stay on the site, the number of guests stops at the link's limit, the section is always on */

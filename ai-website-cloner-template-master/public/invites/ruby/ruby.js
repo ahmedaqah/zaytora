@@ -6,7 +6,8 @@
   var PREVIEW = new URLSearchParams(location.search).get('preview') === '1';
   var BASE = location.pathname.replace(/index\.html$/, '').replace(/\/?$/, '/');
   var EDIT = false, LIVE = {}, ALLOWED = null, EDIT_REDRAW = null, EDIT_WIRED = false, EDIT_TIMER = 0;
-  var GUEST = null;
+  var GUEST = null, HOSTED = !!window.__ZAYTORA_RUBY_HOSTED__, OFF = [];
+  function listen(t, ev, fn, o) { t.addEventListener(ev, fn, o); OFF.push([t, ev, fn]); }
 
   var DEF = {
     meta: { title: '', description: '' },
@@ -14,7 +15,7 @@
     media: { cover: '', coverPoster: '', glitter: '', glitterPoster: '', hall: '', hallPoster: '', heart: '', heartPoster: '', veil: '', veilPoster: '', music: '', musicEnabled: false, musicVolume: 0.5 },
     hero: { name1: '', name2: '', connector: '&', occasion: '' },
     event: { start: '', end: '', utcOffset: '+00:00' },
-    ruby: { lang: 'en', dir: 'ltr', coverHint: '', glitterTop: '', glitterTitle: '', glitterSub: '', letterTitle: '', letterBody: '', dateTitle: '', dateSub: '', dateTime: '', hallTitle: '', hallSub: '', venueTitle: '', countdownTitle: '', countdownLabels: ['Days', 'Hours', 'Minutes', 'Seconds'], dressEyebrow: '', dressTitle: '', colors: [], her: '', him: '', dressNote: '', cta: '', closingText: '', musicLabel: 'Music' },
+    ruby: { lang: 'en', dir: 'ltr', coverHint: '', glitterTop: '', glitterTitle: '', glitterSub: '', letterTitle: '', letterBody: '', dateTitle: '', dateSub: '', dateTime: '', hallTitle: '', hallSub: '', venueTitle: '', countdownTitle: '', countdownLabels: ['Days', 'Hours', 'Minutes', 'Seconds'], sections: {}, dressEyebrow: '', dressTitle: '', colors: [], her: '', him: '', dressNote: '', cta: '', closingText: '', musicLabel: 'Music' },
     location: { enabled: true, venue: '', address: '', mapUrl: '', mapLabel: '' },
     schedule: { enabled: true, title: '', items: [] },
     rsvp: { enabled: true, mode: 'site', whatsapp: '', showGuests: false, maxGuests: 4, title: '', intro: '', nameLabel: '', attendLabel: '', yesLabel: '', noLabel: '', laterLabel: '', guestsLabel: '', noteLabel: '', button: '', sendError: '', nameError: '', thanksYes: '', thanksNo: '', thanksLater: '' },
@@ -68,6 +69,8 @@
 
   function vid(src, poster, cls) {
     var s = resolve(src);
+    /* a replaced video does not keep the original's still */
+    if (s && !/^\/invites\/ruby\/media\//.test(s) && !/^media\//.test(String(src || '')) ) poster = '';
     if (!s) return poster ? '<img class="vbg" src="' + esc(resolve(poster)) + '" alt="">' : '';
     return '<video class="vbg ' + (cls || '') + '" muted playsinline loop preload="metadata" ' + (poster ? 'poster="' + esc(resolve(poster)) + '" ' : '') + 'src="' + esc(s) + '" data-lazy="1"></video>';
   }
@@ -99,27 +102,27 @@
   }
 
   function build(c, opts) {
-    var R = c.ruby, H = c.hero, st = parseStart(c.event), names = H.name1 + ' ' + H.connector + ' ' + H.name2, h = '';
-    var coverOn = !opts.skipCover && !PREVIEW;
+    var R = c.ruby, H = c.hero, st = parseStart(c.event), names = H.name1 + ' ' + H.connector + ' ' + H.name2, h = '', S = R.sections || {}; function on(k) { return S[k] !== false; }
+    var coverOn = !opts.skipCover && S.cover !== false;
     if (coverOn) h += '<div id="cover" role="button" tabindex="0" aria-label="' + esc(R.coverHint) + '">' + vid(c.media.cover, c.media.coverPoster, 'cv').replace('class="vbg ', 'class="') + '<div class="hint"' + Z('ruby.coverHint', 0, 1) + '>' + esc(R.coverHint) + '</div></div>';
     if (c.media.musicEnabled && c.media.music) h += '<audio id="aud" loop preload="none" src="' + esc(resolve(c.media.music)) + '"></audio><button id="music" type="button" aria-pressed="false" aria-label="' + esc(R.musicLabel) + '"><svg class="on" width="20" height="20" viewBox="0 0 24 24"><path fill="currentColor" d="M3 9v6h4l5 4V5L7 9H3zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4z"/></svg><svg class="off" width="20" height="20" viewBox="0 0 24 24"><path fill="currentColor" d="M3 9v6h4l5 4V5L7 9H3zm13.6 3 2.4-2.4-1.4-1.4-2.4 2.4-2.4-2.4-1.4 1.4 2.4 2.4-2.4 2.4 1.4 1.4 2.4-2.4 2.4 2.4 1.4-1.4z"/></svg></button>';
     h += '<main id="pg">';
     /* glitter */
-    h += '<section class="sc glit" id="s-glit">' + vid(c.media.glitter, c.media.glitterPoster, 'gv') + '<canvas id="sparks"></canvas>' +
+    if (on('glitter')) h += '<section class="sc glit" id="s-glit">' + vid(c.media.glitter, c.media.glitterPoster, 'gv') + '<canvas id="sparks"></canvas>' +
       '<div class="top"><p' + Z('ruby.glitterTop') + '>' + esc(R.glitterTop) + '</p><div class="mono">' + esc(initials(c)) + '</div></div>' +
       '<div class="bot"><h2 class="script"' + Z('ruby.glitterTitle') + '>' + esc(R.glitterTitle) + '</h2><p' + Z('ruby.glitterSub') + '>' + esc(R.glitterSub) + '</p></div></section>';
     /* letter */
-    h += '<section class="sc silk" id="s-letter"><div class="in"><div class="letter-wrap"><div class="pearl"></div><div class="card">' +
+    if (on('letter')) h += '<section class="sc silk" id="s-letter"><div class="in"><div class="letter-wrap"><div class="pearl"></div><div class="card">' +
       '<h2 class="script"' + Z('ruby.letterTitle') + '>' + esc(R.letterTitle) + '</h2><p' + Z('ruby.letterBody', 1) + '>' + nl(R.letterBody) + '</p>' +
       '<div class="sig script"><span' + Z('hero.name1') + '>' + esc(H.name1) + '</span> ' + esc(H.connector) + ' <span' + Z('hero.name2') + '>' + esc(H.name2) + '</span></div></div>' +
       '<div class="envelope"><i class="l"></i><i class="r"></i><i class="b"></i></div></div></div></section>';
     /* film break */
-    h += '<section class="sc film" id="s-hall">' + vid(c.media.hall, c.media.hallPoster) + '<div class="shade"></div><div class="in"><h2 class="script rv"' + Z('ruby.hallTitle') + '>' + esc(R.hallTitle) + '</h2><p class="rv d1"' + Z('ruby.hallSub') + '>' + esc(R.hallSub) + '</p></div></section>';
+    if (on('hall')) h += '<section class="sc film" id="s-hall">' + vid(c.media.hall, c.media.hallPoster) + '<div class="shade"></div><div class="in"><h2 class="script rv"' + Z('ruby.hallTitle') + '>' + esc(R.hallTitle) + '</h2><p class="rv d1"' + Z('ruby.hallSub') + '>' + esc(R.hallSub) + '</p></div></section>';
     /* save the date */
-    h += '<section class="sc date" id="s-date"><div class="in"><h2 class="script rv"' + Z('ruby.dateTitle') + '>' + esc(R.dateTitle) + '</h2><p class="sub rv d1"' + Z('ruby.dateSub') + '>' + esc(R.dateSub) + '</p>' +
+    if (on('date')) h += '<section class="sc date" id="s-date"><div class="in"><h2 class="script rv"' + Z('ruby.dateTitle') + '>' + esc(R.dateTitle) + '</h2><p class="sub rv d1"' + Z('ruby.dateSub') + '>' + esc(R.dateSub) + '</p>' +
       '<div class="book rv d2"><div class="tab">' + esc(initials(c)) + '</div>' + calendar(c, st) + pearlsSvg() + '</div></div></section>';
     /* venue + schedule + countdown */
-    if (c.location.enabled || (c.schedule.enabled && c.schedule.items.length) || st) {
+    if (on('venue') && (c.location.enabled || (c.schedule.enabled && c.schedule.items.length))) {
       h += '<section class="sc venue" id="s-venue">' + vid(c.media.veil, c.media.veilPoster) + '<div class="shade"></div><div class="in">';
       if (c.location.enabled) {
         h += '<h2 class="script rv"' + Z('ruby.venueTitle') + '>' + esc(R.venueTitle) + '</h2><div class="vn rv d1"' + Z('location.venue') + '>' + esc(c.location.venue) + '</div><div class="ad rv d1"' + Z('location.address') + '>' + esc(c.location.address) + '</div>';
@@ -128,16 +131,17 @@
       if (c.schedule.enabled && c.schedule.items.length) {
         h += '<ul class="sch rv d2">' + c.schedule.items.map(function (it, i) { return '<li><b' + Z('schedule.items.' + i + '.time') + '>' + esc(it.time) + '</b><span' + Z('schedule.items.' + i + '.title') + '>' + esc(it.title) + '</span></li>'; }).join('') + '</ul>';
       }
-      if (st && st.ms) h += '<p class="cdt script rv d3" style="margin-top:28px"' + Z('ruby.countdownTitle') + '>' + esc(R.countdownTitle) + '</p><div class="cd rv d3" id="cd">' + R.countdownLabels.slice(0, 4).map(function (l, i) { return '<div><b data-u="' + i + '">0</b><small>' + esc(l) + '</small></div>'; }).join('') + '</div>';
       h += '</div></section>';
     }
+    /* countdown (heart film) */
+    if (on('countdown') && st && st.ms) h += '<section class="sc film cdwrap" id="s-count">' + vid(c.media.heart, c.media.heartPoster) + '<div class="shade"></div><div class="in"><h2 class="script rv"' + Z('ruby.countdownTitle') + '>' + esc(R.countdownTitle) + '</h2><div class="cd rv d1" id="cd">' + R.countdownLabels.slice(0, 4).map(function (l, i) { return '<div><b data-u="' + i + '">0</b><small' + Z('ruby.countdownLabels.' + i) + '>' + esc(l) + '</small></div>'; }).join('') + '</div></div></section>';
     /* dress code */
-    h += '<section class="sc dress" id="s-dress"><div class="in"><p class="eb rv"' + Z('ruby.dressEyebrow') + '>' + esc(R.dressEyebrow) + '</p><h2 class="rv d1"' + Z('ruby.dressTitle') + '>' + esc(R.dressTitle) + '</h2>' +
+    if (on('dress')) h += '<section class="sc dress" id="s-dress"><div class="in"><p class="eb rv"' + Z('ruby.dressEyebrow') + '>' + esc(R.dressEyebrow) + '</p><h2 class="rv d1"' + Z('ruby.dressTitle') + '>' + esc(R.dressTitle) + '</h2>' +
       '<div class="bars">' + R.colors.map(function (k, i) { var ht = 100 - i * 8; return '<div><i style="height:' + ht + '%;background:' + esc(k.color) + ';transition-delay:' + (i * 0.1) + 's"></i><small' + Z('ruby.colors.' + i + '.name') + '>' + esc(k.name) + '</small></div>'; }).join('') + '</div>' +
       '<div class="who rv d2"><span' + Z('ruby.her') + '>' + esc(R.her) + '</span><span' + Z('ruby.him') + '>' + esc(R.him) + '</span></div>' +
       (R.dressNote ? '<p class="dnote rv d3"' + Z('ruby.dressNote', 1) + '>' + nl(R.dressNote) + '</p>' : '') + '</div></section>';
     /* rsvp */
-    if (c.rsvp.enabled) {
+    if (c.rsvp.enabled && on('rsvp')) {
       var Q = c.rsvp;
       h += '<section class="sc rsvp" id="s-rsvp"><div class="lace"></div><div class="paperbox"><h2 class="script"' + Z('rsvp.title') + '>' + esc(Q.title) + '</h2><p class="sub"' + Z('rsvp.intro') + '>' + esc(Q.intro) + '</p>' +
         '<form id="rf" novalidate><label for="rn"' + Z('rsvp.nameLabel', 0, 1) + '>' + esc(Q.nameLabel) + '</label><input type="text" id="rn" name="guestName" autocomplete="name" maxlength="80">' +
@@ -149,7 +153,7 @@
         '<div class="fin"><div class="script"' + Z('hero.name1') + '>' + esc(H.name1) + ' ' + esc(H.connector) + ' ' + esc(H.name2) + '</div><p' + Z('ruby.closingText') + '>' + esc(R.closingText) + '</p></div></section>';
     }
     h += '</main>';
-    if (c.rsvp.enabled) h += '<a class="btn" id="cta" href="#s-rsvp"' + Z('ruby.cta', 0, 1) + '>' + esc(R.cta) + '</a>';
+    if (c.rsvp.enabled && on('rsvp')) h += '<a class="btn" id="cta" href="#s-rsvp"' + Z('ruby.cta', 0, 1) + '>' + esc(R.cta) + '</a>';
     return h;
   }
 
@@ -190,7 +194,7 @@
       if (sparks.length) raf = requestAnimationFrame(tick);
     }
     if (gs && gv) {
-      resizeC(); window.addEventListener('resize', resizeC);
+      resizeC(); listen(window, 'resize', resizeC);
       var played = false;
       var start = function (e) {
         if (EDIT) return;
@@ -218,7 +222,7 @@
         cta.classList.toggle('off', !a || b);
       };
       cta.classList.add('off'); place();
-      window.addEventListener('scroll', place, { passive: true }); window.addEventListener('resize', place);
+      listen(window, 'scroll', place, { passive: true }); listen(window, 'resize', place);
       cta.addEventListener('click', function (e) { if (EDIT) return; e.preventDefault(); rs.scrollIntoView({ behavior: 'smooth' }); });
     }
     /* rsvp */
@@ -250,7 +254,7 @@
       });
     }
     applyZs(c);
-    if (EDIT) armEdit();
+    if (EDIT && !HOSTED) armEdit();
   }
 
   /* ===== click-to-edit (customer studio only): same messages as the main renderer ===== */
@@ -299,6 +303,8 @@
     var keep = window.pageYOffset || 0;
     var root = document.getElementById('inv-root');
     if (TIMER) { clearInterval(TIMER); TIMER = null; }
+    OFF.forEach(function (o) { o[0].removeEventListener(o[1], o[2]); }); OFF = [];
+    document.body.classList.remove('locked');
     var ctx = { opts: opts, timer: null };
     document.documentElement.lang = c.ruby.lang || 'en';
     document.documentElement.dir = c.ruby.dir === 'rtl' ? 'rtl' : 'ltr';
@@ -351,6 +357,12 @@
       return;
     }
     fetch(BASE + 'config.json', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (cfg) { render(cfg, {}); }).catch(function () { fail('Could not load the invitation.'); });
+  }
+  if (HOSTED) {
+    /* loaded by invite.js (builder preview, saved invitations): it keeps the editor / live-values plumbing and calls this to draw */
+    window.ZayRuby = { render: function (raw, opts, host) { host = host || {}; EDIT = !!host.edit; GUEST = host.guest || null; PREVIEW = !!host.preview; if (!document.getElementById('inv-root')) { var r = document.createElement('div'); r.id = 'inv-root'; document.body.appendChild(r); } render(raw, opts || {}); } };
+    if (window.__ZAYTORA_RUBY_READY__) window.__ZAYTORA_RUBY_READY__();
+    return;
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();

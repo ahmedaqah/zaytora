@@ -644,9 +644,128 @@
   }
 
   /* ---------- build the form ---------- */
+
+  /* ---------- "ruby" look: its own form (every text, list, scene and media file is editable) ---------- */
+  function buildRubyForm() {
+    var F = $('form'); F.innerHTML = '';
+    var cfg = state.cfg;
+    cfg.ruby = cfg.ruby || {}; cfg.ruby.sections = cfg.ruby.sections || {};
+    ['cover', 'glitter', 'letter', 'hall', 'date', 'venue', 'countdown', 'dress', 'rsvp'].forEach(function (k) { if (cfg.ruby.sections[k] == null) cfg.ruby.sections[k] = true; });
+    if (!Array.isArray(cfg.ruby.colors)) cfg.ruby.colors = [];
+    if (!Array.isArray(cfg.ruby.countdownLabels)) cfg.ruby.countdownLabels = ['Days', 'Hours', 'Minutes', 'Seconds'];
+    cfg.schedule = cfg.schedule || { enabled: true, title: '', items: [] }; if (!Array.isArray(cfg.schedule.items)) cfg.schedule.items = [];
+    cfg.location = cfg.location || {}; cfg.rsvp = cfg.rsvp || {}; cfg.theme = cfg.theme || {}; cfg.media = cfg.media || {}; cfg.event = cfg.event || {};
+
+    F.appendChild(el('div', { class: 'modebox' }, [el('p', { class: 'hint', text: 'قالب الياقوت: كل النصوص والأقسام والقوائم والملفات قابلة للتعديل أدناه. لتغيير الشكل كله اختر قالباً آخر من قائمة «القوالب الجاهزة».' })]));
+
+    var slug = el('input', { type: 'text', dir: 'ltr', placeholder: 'ahmed-and-sara', maxlength: 40 });
+    slug.value = state.slug; if (state.editing) slug.readOnly = true;
+    slug.addEventListener('input', function () { state.slug = slug.value.trim().toLowerCase(); saveDraft(); });
+    F.appendChild(section('1) الرابط والعنوان', [
+      wrap('اسم الرابط (إنجليزي صغير وأرقام وشرطة فقط)', slug, 'الرابط النهائي: ' + SITE + (host ? '/invites/p/' : '/invites/') + 'ثم الاسم'),
+      text('عنوان الصفحة / معاينة الرابط', 'meta.title', 'يظهر في تبويب المتصفح وعند مشاركة الرابط'),
+      text('وصف قصير لمعاينة الرابط', 'meta.description', 'اتركه فارغاً ليُبنى تلقائياً')
+    ], true));
+
+    var ev = cfg.event;
+    var d = el('input', { type: 'date' }), st = el('input', { type: 'time' }), en = el('input', { type: 'time' }), off = el('input', { type: 'text', dir: 'ltr', list: 'offs' });
+    d.value = (ev.start || '').slice(0, 10); st.value = (ev.start || '').slice(11, 16); en.value = (ev.end || '').slice(11, 16); off.value = ev.utcOffset || '+00:00';
+    function updEv() {
+      state.cfg.event.start = d.value ? d.value + 'T' + (st.value || '00:00') : '';
+      state.cfg.event.end = d.value && en.value ? d.value + 'T' + en.value : '';
+      state.cfg.event.utcOffset = /^[+-]\d{2}:\d{2}$/.test(off.value) ? off.value : state.cfg.event.utcOffset;
+      schedule();
+    }
+    [d, st, en, off].forEach(function (i) { i.addEventListener('input', updEv); });
+    var dl = el('datalist', { id: 'offs' }, ['+00:00', '+01:00', '+02:00', '+03:00', '+04:00', '+05:00', '+05:30', '+08:00', '-05:00', '-08:00'].map(function (o) { return el('option', { value: o }); }));
+    F.appendChild(section('2) الأسماء والتاريخ واللغة', [
+      el('div', { class: 'g3' }, [text('الاسم الأول', 'hero.name1'), text('الفاصل', 'hero.connector'), text('الاسم الثاني', 'hero.name2')]),
+      wrap('تاريخ الحفل', d), el('div', { class: 'g2' }, [wrap('وقت البدء', st), wrap('وقت الانتهاء', en)]),
+      wrap('فرق التوقيت عن UTC لمدينة الحفل', off, 'مثال: الأردن +02:00 شتاءً و+03:00 صيفاً.'), dl,
+      el('div', { class: 'g2' }, [text('رمز لغة الدعوة (للتاريخ والتقويم)', 'ruby.lang', 'en أو ar أو tr أو fr...', { dir: 'ltr' }), sel('اتجاه الكتابة', 'ruby.dir', [['ltr', 'من اليسار إلى اليمين'], ['rtl', 'من اليمين إلى اليسار']])])
+    ]));
+
+    F.appendChild(section('3) الأقسام: إظهار أو حذف', [
+      el('p', { class: 'hint', text: 'أزل العلامة لحذف القسم كاملاً من الدعوة.' }),
+      check('الغلاف (فيديو الافتتاح)', 'ruby.sections.cover'), check('قسم اللمعان (المس لتشغيل الفيديو)', 'ruby.sections.glitter'),
+      check('الظرف والرسالة', 'ruby.sections.letter'), check('فيديو القاعة', 'ruby.sections.hall'), check('التقويم (احفظ التاريخ)', 'ruby.sections.date'),
+      check('المكان والبرنامج', 'ruby.sections.venue'), check('العدّ التنازلي', 'ruby.sections.countdown'), check('قسم اللباس', 'ruby.sections.dress'),
+      check('تأكيد الحضور', 'ruby.sections.rsvp')
+    ], true));
+
+    F.appendChild(section('4) نصوص الأقسام', [
+      text('عبارة الغلاف', 'ruby.coverHint'),
+      el('b', { text: 'قسم اللمعان' }), text('السطر العلوي', 'ruby.glitterTop'), text('العنوان', 'ruby.glitterTitle'), text('العبارة تحته', 'ruby.glitterSub'),
+      el('b', { text: 'الرسالة' }), text('العنوان', 'ruby.letterTitle'), area('نص الرسالة', 'ruby.letterBody', '', 6),
+      el('b', { text: 'فيديو القاعة' }), text('العنوان', 'ruby.hallTitle'), text('العبارة تحته', 'ruby.hallSub'),
+      el('b', { text: 'التقويم' }), text('العنوان', 'ruby.dateTitle'), text('العبارة تحته', 'ruby.dateSub'), text('عبارة قبل الوقت', 'ruby.dateTime', 'مثال: Ceremony at'),
+      el('b', { text: 'العدّ التنازلي' }), text('العنوان', 'ruby.countdownTitle'),
+      el('div', { class: 'g2' }, [text('يوم', 'ruby.countdownLabels.0'), text('ساعة', 'ruby.countdownLabels.1')]),
+      el('div', { class: 'g2' }, [text('دقيقة', 'ruby.countdownLabels.2'), text('ثانية', 'ruby.countdownLabels.3')]),
+      el('b', { text: 'اللباس' }), text('السطر الصغير', 'ruby.dressEyebrow'), text('العنوان', 'ruby.dressTitle'), text('سطر للنساء', 'ruby.her'), text('سطر للرجال', 'ruby.him'), area('ملاحظة تحت الألوان', 'ruby.dressNote', '', 3),
+      el('b', { text: 'عام' }), text('نص الزر الثابت', 'ruby.cta'), text('عبارة الختام', 'ruby.closingText'), text('اسم زر الموسيقى', 'ruby.musicLabel')
+    ]));
+
+    F.appendChild(section('5) المكان', [
+      check('إظهار المكان', 'location.enabled'), text('عنوان القسم', 'ruby.venueTitle'), text('اسم القاعة / المكان', 'location.venue'),
+      area('العنوان التفصيلي', 'location.address', '', 2), text('رابط الخريطة (Google Maps)', 'location.mapUrl', 'اتركه فارغاً لإخفاء الزر', { dir: 'ltr' }), text('نص زر الخريطة', 'location.mapLabel')
+    ]));
+
+    F.appendChild(section('6) برنامج الحفل', [
+      check('إظهار البرنامج', 'schedule.enabled'),
+      repeater('schedule.items', function (it, cb) { return [el('div', { class: 'g2' }, [itemText(it, 'time', 'الوقت', cb), itemText(it, 'title', 'الفقرة', cb)])]; }, { time: '', title: '' }, '+ إضافة فقرة')
+    ]));
+
+    F.appendChild(section('7) ألوان اللباس', [
+      el('p', { class: 'hint', text: 'أضف لوناً أو احذفه أو غيّر اسمه ولونه. تُرسم الأعمدة بالترتيب.' }),
+      repeater('ruby.colors', function (it, cb) {
+        var c = el('input', { type: 'color' }); c.value = /^#[0-9a-f]{6}$/i.test(it.color || '') ? it.color : '#8f1225';
+        c.addEventListener('input', function () { it.color = c.value; cb(); });
+        return [el('div', { class: 'g2' }, [itemText(it, 'name', 'اسم اللون', cb), wrap('اللون', c)])];
+      }, { name: 'Color', color: '#8f1225' }, '+ إضافة لون')
+    ]));
+
+    F.appendChild(section('8) تأكيد الحضور', [
+      check('إظهار النموذج', 'rsvp.enabled'),
+      sel('طريقة الاستقبال', 'rsvp.mode', [['site', 'داخل الموقع (تُحفظ الردود في حسابك)'], ['whatsapp', 'عبر واتساب']]),
+      text('رقم واتساب (عند اختيار واتساب)', 'rsvp.whatsapp', 'بالصيغة الدولية، مثال: +962791234567', { dir: 'ltr', inputmode: 'tel' }),
+      check('إظهار خانة عدد الحضور', 'rsvp.showGuests'), num('أكبر عدد حضور', 'rsvp.maxGuests', 1, 30),
+      text('العنوان', 'rsvp.title'), text('العبارة تحته', 'rsvp.intro'),
+      text('تسمية الاسم', 'rsvp.nameLabel'), text('عبارة «هل ستحضر؟»', 'rsvp.attendLabel'),
+      text('خيار الحضور', 'rsvp.yesLabel'), text('خيار الاعتذار', 'rsvp.noLabel'), text('خيار الرد لاحقاً', 'rsvp.laterLabel'),
+      text('تسمية عدد الحضور', 'rsvp.guestsLabel'), text('تسمية الملاحظة', 'rsvp.noteLabel'), text('نص الزر', 'rsvp.button'),
+      el('p', { class: 'hint', text: 'يمكنك كتابة {name} ليحلّ محلّه اسم الضيف.' }),
+      text('شكر عند الحضور', 'rsvp.thanksYes'), text('شكر عند الاعتذار', 'rsvp.thanksNo'), text('شكر عند الرد لاحقاً', 'rsvp.thanksLater'),
+      text('تنبيه نسيان الاسم', 'rsvp.nameError'), text('تنبيه تعذّر الإرسال', 'rsvp.sendError')
+    ]));
+
+    F.appendChild(section('9) الألوان', [
+      el('div', { class: 'g2' }, [color('اللون الرئيسي (الأزرار والعناوين)', 'theme.wine'), color('لون النص الداكن', 'theme.ink'), color('الذهبي', 'theme.gold'), color('لون الورق', 'theme.paper')])
+    ]));
+
+    function vidField(label, key, hint) {
+      return media(label, key, 'video/mp4,video/webm,image/*', hint, function (f, show) {
+        clearMedia(key);
+        putFile(key, 'media/ruby-' + key + '-' + Date.now().toString(36) + '.' + (ext(f.name) || (/^image\//.test(f.type) ? 'jpg' : 'mp4')), f);
+        show(); schedule();
+      });
+    }
+    F.appendChild(section('10) الفيديوهات والموسيقى', [
+      el('p', { class: 'warn', text: 'فيديو عمودي MP4 (H.264) بدون صوت وأقل من 10 MB لسرعة التحميل على الجوال. يمكن أيضاً رفع صورة بدل الفيديو.' }),
+      vidField('فيديو الغلاف (You are invited)', 'cover'), vidField('فيديو اللمعان (يُشغَّل باللمس)', 'glitter'),
+      vidField('فيديو القاعة', 'hall'), vidField('فيديو العدّ التنازلي', 'heart'), vidField('فيديو المكان والبرنامج', 'veil'),
+      media('الموسيقى (MP3)', 'music', 'audio/*', 'تبدأ مع أول لمسة على الغلاف. تأكد من أن لديك حق استخدامها.', function (f, show) {
+        putFile('music', 'media/music.' + (ext(f.name) || 'mp3'), f); state.cfg.media.musicEnabled = true; show(); schedule();
+      }),
+      check('تشغيل الموسيقى', 'media.musicEnabled'), num('مستوى الصوت (0.1 – 1)', 'media.musicVolume', 0.1, 1, 0.05)
+    ]));
+    return F;
+  }
+
   function buildForm() {
     var F = $('form'); F.innerHTML = '';
     var cfg = state.cfg;
+    if (cfg.layout && cfg.layout.mode === 'ruby') return buildRubyForm();
 
     /* layout mode: keeps the current look or switches to the royal one */
     var panels = royalPanels();
@@ -1093,6 +1212,7 @@
   var TEMPLATES = [
     ['base', 'القالب الأساسي (الأوراق الممزقة)', TPL + 'config.json'],
     ['ivory-rose', 'قالب الورد العاجي: ظرف فيديو + غلاف فيديو + بطاقات عاجية (عبدالرحمن وفاطمة)', TPL + 'templates/ivory-rose/config.json'],
+    ['ruby', 'قالب الياقوت: غلاف فيديو + لمعان باللمس + ظرف دانتيل + تقويم + ألوان اللباس + تأكيد حضور (كل شيء قابل للتعديل)', TPL + 'templates/ruby/config.json'],
     ['royal-swans', 'القالب الملكي: الغلاف بالختم + الورق الفارغ بالأعمدة + البجع (نسخة من دعوة محمد ومنار)', TPL + 'templates/royal-swans/config.json']
   ];
   (function () {
