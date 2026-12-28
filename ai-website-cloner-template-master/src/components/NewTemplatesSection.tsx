@@ -1,81 +1,135 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { PrivateTemplateCardView } from "@/components/private-templates/PrivateTemplateCardView";
+import { ChevronLeftIcon, ChevronRightIcon } from "@/components/icons";
 import { useLanguage } from "@/context/LanguageContext";
-import {
-  createPrivatePreviewLink,
-  getPrivateTemplatesSettings,
-  listPrivateTemplates,
-  type PrivateTemplateCard,
-} from "@/lib/services/privateTemplates.service";
+import { NEW_TEMPLATES_COPY, useNewTemplates } from "@/components/useNewTemplates";
 
-const COPY = {
-  ar: { title: "قوالب جديدة 2027", subtitle: "عدّل القالب بنفسك مباشرة على المعاينة، ثم ادفع واحصل على رابط دعوتك.", select: "اختر هذا القالب", preview: "معاينة", starting: "جارٍ الفتح..." },
-  en: { title: "New templates 2027", subtitle: "Edit the template yourself right on the preview, then pay and get your invitation link.", select: "Choose this template", preview: "Preview", starting: "Opening..." },
-};
-
-// Home-page section for the customer templates. It only appears once an admin has switched the customer templates
-// on ("available to customers") and at least one template exists; choosing one opens the live editor.
+// Home-page slider for the customer templates. It only appears once an admin has switched the customer templates
+// on and at least one exists. It never moves by itself: touch-swipe / drag on phones, arrow buttons on desktop.
 export function NewTemplatesSection() {
   const { language } = useLanguage();
-  const t = COPY[language];
-  const router = useRouter();
-  const [templates, setTemplates] = useState<PrivateTemplateCard[]>([]);
-  const [opening, setOpening] = useState<string | null>(null);
+  const t = NEW_TEMPLATES_COPY[language];
+  const { templates, opening, choose, preview } = useNewTemplates();
+  const trackRef = useRef<HTMLDivElement>(null);
+  const [canLeft, setCanLeft] = useState(false);
+  const [canRight, setCanRight] = useState(false);
 
-  useEffect(() => {
-    let cancelled = false;
-    getPrivateTemplatesSettings()
-      .then((s) => (s.publicEnabled ? listPrivateTemplates() : []))
-      .then((list) => {
-        if (!cancelled) setTemplates(list);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
+  const update = useCallback(() => {
+    const el = trackRef.current;
+    if (!el) return;
+    const max = el.scrollWidth - el.clientWidth;
+    const sl = el.scrollLeft;
+    // in right-to-left pages scrollLeft runs from 0 down to -max
+    const rtl = getComputedStyle(el).direction === "rtl";
+    setCanLeft(rtl ? sl > -max + 4 : sl > 4);
+    setCanRight(rtl ? sl < -4 : sl < max - 4);
   }, []);
 
-  if (templates.length === 0) return null;
+  useEffect(() => {
+    update();
+    const el = trackRef.current;
+    if (!el) return;
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, [templates, update]);
 
-  function choose(slug: string) {
-    setOpening(slug);
-    // the private-studio page sends a visitor who is not signed in to the login page and brings them back
-    router.push(`/private-studio?start=${encodeURIComponent(slug)}`);
+  // desktop mouse drag (touch already scrolls natively)
+  const drag = useRef<{ x: number; left: number; moved: boolean } | null>(null);
+  function onPointerDown(e: React.PointerEvent<HTMLDivElement>) {
+    if (e.pointerType !== "mouse") return;
+    const el = trackRef.current;
+    if (!el) return;
+    drag.current = { x: e.clientX, left: el.scrollLeft, moved: false };
+  }
+  function onPointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    const d = drag.current;
+    const el = trackRef.current;
+    if (!d || !el) return;
+    const dx = e.clientX - d.x;
+    if (Math.abs(dx) > 5) d.moved = true;
+    if (d.moved) {
+      el.style.scrollSnapType = "none";
+      el.scrollLeft = d.left - dx;
+    }
+  }
+  function endDrag() {
+    const el = trackRef.current;
+    if (drag.current?.moved && el) {
+      el.style.scrollSnapType = "";
+    }
+    // keep `moved` readable for the click that follows the drag, then clear
+    const d = drag.current;
+    if (d) setTimeout(() => { if (drag.current === d) drag.current = null; }, 0);
   }
 
-  // The window is opened first (a click handler may open one; after an await the browser would block it).
-  function preview(slug: string) {
-    const w = window.open("", "_blank");
-    createPrivatePreviewLink(slug)
-      .then(({ url }) => {
-        if (w) w.location.href = url;
-        else window.location.href = url;
-      })
-      .catch(() => w?.close());
+  function scrollByPage(dir: -1 | 1) {
+    const el = trackRef.current;
+    if (!el) return;
+    el.scrollBy({ left: dir * el.clientWidth * 0.8, behavior: "smooth" });
   }
+
+  if (!templates || templates.length === 0) return null;
 
   return (
-    <section id="new-templates" className="overflow-hidden py-16">
+    <section id="new-templates" className="overflow-hidden py-12 sm:py-16">
       <div className="mx-auto max-w-7xl px-4">
-        <div className="mb-8 text-center">
-          <h2 className="text-2xl font-semibold text-foreground sm:text-3xl">{t.title}</h2>
-          <p className="mt-2 text-sm text-muted-foreground">{t.subtitle}</p>
+        <div className="mb-6 flex items-end justify-between gap-4">
+          <div>
+            <h2 className="text-2xl font-semibold text-foreground sm:text-3xl">{t.title}</h2>
+            <p className="mt-2 text-sm text-muted-foreground">{t.subtitle}</p>
+          </div>
+          <Link href="/templates/new-2027" className="shrink-0 text-sm font-medium text-gold hover:underline">
+            {t.viewAll}
+          </Link>
         </div>
-        <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-4">
-          {templates.map((tpl) => (
-            <PrivateTemplateCardView
-              key={tpl.slug}
-              template={tpl}
-              starting={opening === tpl.slug}
-              disabled={opening !== null}
-              onSelect={() => choose(tpl.slug)}
-              onPreview={() => preview(tpl.slug)}
-              labels={t}
-            />
-          ))}
+
+        <div className="relative">
+          {canLeft && (
+            <button
+              type="button"
+              aria-label="←"
+              onClick={() => scrollByPage(-1)}
+              className="absolute left-0 top-1/2 z-10 hidden size-10 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-background shadow-md hover:bg-muted md:flex"
+            >
+              <ChevronLeftIcon className="size-5" />
+            </button>
+          )}
+          {canRight && (
+            <button
+              type="button"
+              aria-label="→"
+              onClick={() => scrollByPage(1)}
+              className="absolute right-0 top-1/2 z-10 hidden size-10 translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-background shadow-md hover:bg-muted md:flex"
+            >
+              <ChevronRightIcon className="size-5" />
+            </button>
+          )}
+          <div
+            ref={trackRef}
+            onScroll={update}
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={endDrag}
+            onPointerLeave={endDrag}
+            onDragStart={(e) => e.preventDefault()}
+            className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            {templates.map((tpl) => (
+              <div key={tpl.slug} className="w-[46%] shrink-0 snap-start sm:w-[30%] md:w-[23%] lg:w-[19%]">
+                <PrivateTemplateCardView
+                  template={tpl}
+                  starting={opening === tpl.slug}
+                  disabled={opening !== null}
+                  onSelect={() => choose(tpl.slug)}
+                  onPreview={() => preview(tpl.slug)}
+                  labels={t}
+                />
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     </section>

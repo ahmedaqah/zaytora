@@ -15,6 +15,8 @@ export default function Home() {
     <div className="min-h-screen bg-background">
       <Hero />
 
+      <NewTemplatesSection />
+
       <section id="templates" className="py-24 overflow-hidden">
         <div className="max-w-7xl mx-auto px-4">
           <CategoryPills />
@@ -24,8 +26,6 @@ export default function Home() {
           <TemplatesGrid />
         </div>
       </section>
-
-      <NewTemplatesSection />
 
       <FeaturesSection />
       <PricingSection />

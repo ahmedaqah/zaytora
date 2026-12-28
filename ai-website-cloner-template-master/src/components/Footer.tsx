@@ -14,7 +14,7 @@ import { useEmailCopyToast } from "@/hooks/useEmailCopyToast";
 import type { ContactSettingsDto } from "@/types/api";
 
 // Matches Header.tsx's ROUTES mapping for the same nav items.
-const PAGE_LINK_HREFS = ["/#templates", "/studio", "/guide", "/contact-us"];
+const PAGE_LINK_HREFS = ["/#templates", "/templates/new-2027", "/studio", "/guide", "/contact-us"];
 
 // Same order as legalLinks below (Terms, Privacy, Refund, Delete Account).
 // Delete Account has no page: it opens the confirmation dialog instead.
@@ -24,7 +24,7 @@ const COPY = {
   ar: {
     tagline: "دعوات رقمية فاخرة لأجمل لحظاتك.",
     pagesHeading: "الصفحات",
-    pageLinks: ["القوالب", "الاستوديو", "الدليل", "تواصل معنا"],
+    pageLinks: ["القوالب", "القوالب الجديدة 2027", "الاستوديو", "الدليل", "تواصل معنا"],
     featuresHeading: "المميزات",
     featureLinks: ["دعم ثنائي اللغة", "إدارة الردود", "كاميرا الحدث", "مشاركة رمز QR"],
     contactHeading: "تواصل معنا",
@@ -35,7 +35,7 @@ const COPY = {
   en: {
     tagline: "Luxury digital invitations for your most beautiful moments.",
     pagesHeading: "Pages",
-    pageLinks: ["Templates", "Studio", "Guide", "Contact Us"],
+    pageLinks: ["Templates", "New Templates 2027", "Studio", "Guide", "Contact Us"],
     featuresHeading: "Features",
     featureLinks: ["Bilingual support", "RSVP management", "Event camera", "QR code sharing"],
     contactHeading: "Contact Us",

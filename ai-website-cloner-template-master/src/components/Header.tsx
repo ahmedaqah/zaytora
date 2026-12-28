@@ -22,10 +22,11 @@ import { useAuth } from "@/context/AuthContext";
 import { DeleteAccountDialog } from "@/components/DeleteAccountDialog";
 import { useAccountNotifications, warmUpAudio } from "@/hooks/useAccountNotifications";
 
-const NAV_KEYS = ["home", "templates", "studio", "guide", "pricing", "partners"] as const;
+const NAV_KEYS = ["home", "templates", "newTemplates", "studio", "guide", "pricing", "partners"] as const;
 const NAV_HREFS: Record<(typeof NAV_KEYS)[number], string> = {
   home: "/",
   templates: "/#templates",
+  newTemplates: "/templates/new-2027",
   studio: "/studio",
   guide: "/guide",
   pricing: "/Prices",
@@ -92,7 +93,7 @@ const ACCOUNT_MENU_ITEMS = [
 
 const COPY = {
   ar: {
-    nav: { home: "الرئيسية", templates: "القوالب", studio: "الاستوديو", guide: "الدليل", pricing: "الأسعار", partners: "شركاؤنا" },
+    nav: { home: "الرئيسية", templates: "القوالب", newTemplates: "القوالب الجديدة", studio: "الاستوديو", guide: "الدليل", pricing: "الأسعار", partners: "شركاؤنا" },
     mobileNav: { home: "الرئيسية", templates: "القوالب", studio: "الاستوديو", dashboard: "لوحة التحكم" },
     contact: "تواصل معنا",
     account: "الحساب",
@@ -115,7 +116,7 @@ const COPY = {
     },
   },
   en: {
-    nav: { home: "Home", templates: "Templates", studio: "Studio", guide: "Guide", pricing: "Pricing", partners: "Our Partners" },
+    nav: { home: "Home", templates: "Templates", newTemplates: "New Templates", studio: "Studio", guide: "Guide", pricing: "Pricing", partners: "Our Partners" },
     mobileNav: { home: "Home", templates: "Templates", studio: "Studio", dashboard: "Dashboard" },
     contact: "Contact Us",
     account: "Account",
