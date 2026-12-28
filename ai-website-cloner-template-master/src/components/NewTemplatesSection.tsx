@@ -91,10 +91,6 @@ export function NewTemplatesSection() {
           </Link>
         </div>
 
-        {templates.length > 3 && (
-          <p className="mb-2 text-center text-xs text-muted-foreground md:hidden">{t.swipeHint}</p>
-        )}
-
         <div className="relative">
           {canLeft && (
             <span
@@ -162,13 +158,19 @@ export function NewTemplatesSection() {
             ))}
           </div>
           {templates.length > 3 && (
-            <div className="mt-3 flex justify-center gap-1.5" aria-hidden>
+            <div className="mt-3 flex flex-col items-center gap-2 md:hidden" aria-hidden>
+              <div className="flex justify-center gap-1.5">
               {templates.map((tpl, i) => (
                 <span
                   key={tpl.slug}
                   className={`h-1.5 rounded-full transition-all ${i === active ? "w-4 bg-[#C8A24A]" : "w-1.5 bg-border"}`}
                 />
               ))}
+              </div>
+              <span className="flex items-center gap-1 text-[11px] text-muted-foreground/70">
+                {t.swipeHint}
+                {language === "ar" ? <ChevronLeftIcon className="size-3" /> : <ChevronRightIcon className="size-3" />}
+              </span>
             </div>
           )}
         </div>

@@ -41,12 +41,12 @@ export function PrivateTemplateCardView({
           </div>
         </div>
         <p className="mt-2 truncate text-center text-xs font-medium text-foreground">{template.title}</p>
-        <div className="mt-2 flex items-center justify-center gap-1.5">
+        <div className="mt-2 flex flex-col gap-1.5">
           {onPreview && (
             <button
               type="button"
               onClick={onPreview}
-              className="flex items-center justify-center gap-1 rounded-full border border-border bg-background px-2.5 py-1.5 text-[11px] font-medium text-foreground transition-colors hover:bg-muted sm:text-xs"
+              className="flex h-8 w-full items-center justify-center gap-1 rounded-full border border-border bg-background px-2.5 text-[11px] font-medium text-foreground transition-colors hover:bg-muted sm:text-xs"
             >
               <EyeIcon className="size-3.5" />
               {labels.preview}
@@ -56,7 +56,7 @@ export function PrivateTemplateCardView({
             type="button"
             disabled={disabled}
             onClick={onSelect}
-            className="flex items-center justify-center gap-1 rounded-full bg-[#C8A24A] px-2.5 py-1.5 text-[11px] font-medium text-white transition-colors hover:bg-[#B8923A] disabled:opacity-60 sm:text-xs"
+            className="flex h-8 w-full items-center justify-center gap-1 rounded-full bg-[#C8A24A] px-2.5 text-[11px] font-medium text-white transition-colors hover:bg-[#B8923A] disabled:opacity-60 sm:text-xs"
           >
             {starting ? <LoaderIcon className="size-3.5 animate-spin" /> : null}
             {starting ? labels.starting : labels.select}
