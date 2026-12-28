@@ -17,6 +17,7 @@ export const NEW_TEMPLATES_COPY = {
     preview: "معاينة",
     starting: "جارٍ الفتح...",
     viewAll: "عرض الكل",
+    swipeHint: "← اسحب لرؤية المزيد →",
     loading: "جارٍ التحميل...",
   },
   en: {
@@ -26,6 +27,7 @@ export const NEW_TEMPLATES_COPY = {
     preview: "Preview",
     starting: "Opening...",
     viewAll: "View all",
+    swipeHint: "← Swipe for more →",
     loading: "Loading...",
   },
 };

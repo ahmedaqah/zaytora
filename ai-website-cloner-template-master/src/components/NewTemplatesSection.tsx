@@ -86,7 +86,27 @@ export function NewTemplatesSection() {
           </Link>
         </div>
 
+        {templates.length > 3 && (
+          <p className="mb-2 text-center text-xs text-muted-foreground md:hidden">{t.swipeHint}</p>
+        )}
+
         <div className="relative">
+          {canLeft && (
+            <span
+              aria-hidden
+              className="pointer-events-none absolute left-0 top-1/2 z-10 flex size-7 -translate-y-1/2 items-center justify-center rounded-full bg-gray-900/60 text-white md:hidden"
+            >
+              <ChevronLeftIcon className="size-4" />
+            </span>
+          )}
+          {canRight && (
+            <span
+              aria-hidden
+              className="pointer-events-none absolute right-0 top-1/2 z-10 flex size-7 -translate-y-1/2 items-center justify-center rounded-full bg-gray-900/60 text-white md:hidden"
+            >
+              <ChevronRightIcon className="size-4" />
+            </span>
+          )}
           {canLeft && (
             <button
               type="button"
@@ -115,10 +135,15 @@ export function NewTemplatesSection() {
             onPointerUp={endDrag}
             onPointerLeave={endDrag}
             onDragStart={(e) => e.preventDefault()}
-            className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="flex snap-x snap-mandatory gap-2 overflow-x-auto pb-4 sm:gap-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {templates.map((tpl) => (
-              <div key={tpl.slug} className="w-[46%] shrink-0 snap-start sm:w-[30%] md:w-[23%] lg:w-[19%]">
+              <div
+                key={tpl.slug}
+                className={`shrink-0 snap-start sm:w-[30%] md:w-[23%] lg:w-[19%] ${
+                  templates.length > 3 ? "w-[calc((100%-1rem)/3.2)]" : "w-[calc((100%-1rem)/3)]"
+                }`}
+              >
                 <PrivateTemplateCardView
                   template={tpl}
                   starting={opening === tpl.slug}
