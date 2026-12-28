@@ -13,7 +13,7 @@ export const NEW_TEMPLATES_COPY = {
   ar: {
     title: "قوالب جديدة 2027",
     subtitle: "عدّل القالب بنفسك مباشرة على المعاينة، ثم ادفع واحصل على رابط دعوتك.",
-    select: "اختر هذا القالب",
+    select: "اختر",
     preview: "معاينة",
     starting: "جارٍ الفتح...",
     viewAll: "عرض الكل",
@@ -23,7 +23,7 @@ export const NEW_TEMPLATES_COPY = {
   en: {
     title: "New templates 2027",
     subtitle: "Edit the template yourself right on the preview, then pay and get your invitation link.",
-    select: "Choose this template",
+    select: "Choose",
     preview: "Preview",
     starting: "Opening...",
     viewAll: "View all",

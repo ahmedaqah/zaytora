@@ -39,28 +39,29 @@ export function PrivateTemplateCardView({
               )}
             </div>
           </div>
+        </div>
+        <p className="mt-2 truncate text-center text-xs font-medium text-foreground">{template.title}</p>
+        <div className="mt-2 flex items-center justify-center gap-1.5">
           {onPreview && (
             <button
               type="button"
-              aria-label={labels.preview}
-              title={labels.preview}
               onClick={onPreview}
-              className="absolute right-2 top-2 flex size-7 items-center justify-center rounded-full bg-white/80 text-gray-800 backdrop-blur transition-colors hover:bg-white"
+              className="flex items-center justify-center gap-1 rounded-full border border-border bg-background px-2.5 py-1.5 text-[11px] font-medium text-foreground transition-colors hover:bg-muted sm:text-xs"
             >
               <EyeIcon className="size-3.5" />
+              {labels.preview}
             </button>
           )}
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={onSelect}
+            className="flex items-center justify-center gap-1 rounded-full bg-[#C8A24A] px-2.5 py-1.5 text-[11px] font-medium text-white transition-colors hover:bg-[#B8923A] disabled:opacity-60 sm:text-xs"
+          >
+            {starting ? <LoaderIcon className="size-3.5 animate-spin" /> : null}
+            {starting ? labels.starting : labels.select}
+          </button>
         </div>
-        <p className="mt-2 truncate text-center text-xs font-medium text-foreground">{template.title}</p>
-        <button
-          type="button"
-          disabled={disabled}
-          onClick={onSelect}
-          className="mx-auto mt-2 flex items-center justify-center gap-1 rounded-full bg-[#C8A24A] px-4 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#B8923A] disabled:opacity-60"
-        >
-          {starting ? <LoaderIcon className="size-3.5 animate-spin" /> : null}
-          {starting ? labels.starting : labels.select}
-        </button>
       </div>
     );
   }
