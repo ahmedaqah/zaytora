@@ -38,6 +38,7 @@ export function NewTemplatesPageView() {
                 onSelect={() => choose(tpl.slug)}
                 onPreview={() => preview(tpl.slug)}
                 labels={t}
+                elegant
               />
             ))}
           </div>

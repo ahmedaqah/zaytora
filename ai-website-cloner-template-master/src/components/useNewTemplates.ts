@@ -32,6 +32,17 @@ export const NEW_TEMPLATES_COPY = {
   },
 };
 
+// Templates are numbered N001, N002 … N011: order by that number (natural order), falling back to the slug/title.
+function orderKey(t: PrivateTemplateCard) {
+  const m = /N\s*0*(\d+)/i.exec(t.title) ?? /N\s*0*(\d+)/i.exec(t.slug);
+  return m ? Number(m[1]) : Number.MAX_SAFE_INTEGER;
+}
+function sortTemplates(list: PrivateTemplateCard[]) {
+  return [...list].sort(
+    (a, b) => orderKey(a) - orderKey(b) || a.title.localeCompare(b.title, undefined, { numeric: true })
+  );
+}
+
 // Shared by the home-page slider and the dedicated catalog page. `templates` is null while loading and an empty
 // list when the customer templates are switched off or none exist.
 export function useNewTemplates() {
@@ -44,7 +55,7 @@ export function useNewTemplates() {
     getPrivateTemplatesSettings()
       .then((s) => (s.publicEnabled ? listPrivateTemplates() : []))
       .then((list) => {
-        if (!cancelled) setTemplates(list);
+        if (!cancelled) setTemplates(sortTemplates(list));
       })
       .catch(() => {
         if (!cancelled) setTemplates([]);

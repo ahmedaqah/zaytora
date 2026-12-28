@@ -14,8 +14,11 @@ export function NewTemplatesSection() {
   const t = NEW_TEMPLATES_COPY[language];
   const { templates, opening, choose, preview } = useNewTemplates();
   const trackRef = useRef<HTMLDivElement>(null);
+  const templatesCount = useRef(0);
+  templatesCount.current = templates?.length ?? 0;
   const [canLeft, setCanLeft] = useState(false);
   const [canRight, setCanRight] = useState(false);
+  const [active, setActive] = useState(0);
 
   const update = useCallback(() => {
     const el = trackRef.current;
@@ -24,6 +27,8 @@ export function NewTemplatesSection() {
     const sl = el.scrollLeft;
     // in right-to-left pages scrollLeft runs from 0 down to -max
     const rtl = getComputedStyle(el).direction === "rtl";
+    const progress = max > 0 ? Math.min(1, Math.abs(sl) / max) : 0;
+    setActive(Math.round(progress * Math.max(0, (templatesCount.current - 1))));
     setCanLeft(rtl ? sl > -max + 4 : sl > 4);
     setCanRight(rtl ? sl < -4 : sl < max - 4);
   }, []);
@@ -74,7 +79,7 @@ export function NewTemplatesSection() {
   if (!templates || templates.length === 0) return null;
 
   return (
-    <section id="new-templates" className="overflow-hidden py-12 sm:py-16">
+    <section id="new-templates" className="overflow-hidden py-14 sm:py-20">
       <div className="mx-auto max-w-7xl px-4">
         <div className="mb-6 flex items-end justify-between gap-4">
           <div>
@@ -94,7 +99,7 @@ export function NewTemplatesSection() {
           {canLeft && (
             <span
               aria-hidden
-              className="pointer-events-none absolute left-0 top-1/2 z-10 flex size-7 -translate-y-1/2 items-center justify-center rounded-full bg-gray-900/60 text-white md:hidden"
+              className="pointer-events-none absolute left-0 top-1/2 z-10 flex size-7 -translate-y-1/2 items-center justify-center rounded-full bg-white/70 text-gray-800 shadow-sm backdrop-blur md:hidden"
             >
               <ChevronLeftIcon className="size-4" />
             </span>
@@ -102,7 +107,7 @@ export function NewTemplatesSection() {
           {canRight && (
             <span
               aria-hidden
-              className="pointer-events-none absolute right-0 top-1/2 z-10 flex size-7 -translate-y-1/2 items-center justify-center rounded-full bg-gray-900/60 text-white md:hidden"
+              className="pointer-events-none absolute right-0 top-1/2 z-10 flex size-7 -translate-y-1/2 items-center justify-center rounded-full bg-white/70 text-gray-800 shadow-sm backdrop-blur md:hidden"
             >
               <ChevronRightIcon className="size-4" />
             </span>
@@ -151,10 +156,21 @@ export function NewTemplatesSection() {
                   onSelect={() => choose(tpl.slug)}
                   onPreview={() => preview(tpl.slug)}
                   labels={t}
+                  elegant
                 />
               </div>
             ))}
           </div>
+          {templates.length > 3 && (
+            <div className="mt-3 flex justify-center gap-1.5" aria-hidden>
+              {templates.map((tpl, i) => (
+                <span
+                  key={tpl.slug}
+                  className={`h-1.5 rounded-full transition-all ${i === active ? "w-4 bg-[#C8A24A]" : "w-1.5 bg-border"}`}
+                />
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </section>

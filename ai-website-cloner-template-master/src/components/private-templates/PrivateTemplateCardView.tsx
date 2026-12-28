@@ -12,6 +12,7 @@ export function PrivateTemplateCardView({
   onSelect,
   onPreview,
   labels,
+  elegant = false,
 }: {
   template: PrivateTemplateCard;
   starting: boolean;
@@ -19,7 +20,50 @@ export function PrivateTemplateCardView({
   onSelect: () => void;
   onPreview?: () => void;
   labels: { select: string; preview: string; starting: string };
+  // calmer look used by the home-page slider and the new-templates catalog (the studio keeps the classic card)
+  elegant?: boolean;
 }) {
+  if (elegant) {
+    return (
+      <div className="group flex flex-col">
+        <div className="relative">
+          <div className="relative rounded-[1.6rem] bg-gray-900 p-[2px]">
+            <div className="relative aspect-[9/18] overflow-hidden rounded-[1.45rem] bg-background">
+              {template.coverImage ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={template.coverImage} alt={template.title} className="absolute inset-0 size-full object-cover" />
+              ) : (
+                <div className="absolute inset-0 flex items-center justify-center p-3 text-center text-xs text-muted-foreground">
+                  {template.title}
+                </div>
+              )}
+            </div>
+          </div>
+          {onPreview && (
+            <button
+              type="button"
+              aria-label={labels.preview}
+              title={labels.preview}
+              onClick={onPreview}
+              className="absolute right-2 top-2 flex size-7 items-center justify-center rounded-full bg-white/80 text-gray-800 backdrop-blur transition-colors hover:bg-white"
+            >
+              <EyeIcon className="size-3.5" />
+            </button>
+          )}
+        </div>
+        <p className="mt-2 truncate text-center text-xs font-medium text-foreground">{template.title}</p>
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={onSelect}
+          className="mx-auto mt-2 flex items-center justify-center gap-1 rounded-full bg-[#C8A24A] px-4 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#B8923A] disabled:opacity-60"
+        >
+          {starting ? <LoaderIcon className="size-3.5 animate-spin" /> : null}
+          {starting ? labels.starting : labels.select}
+        </button>
+      </div>
+    );
+  }
   return (
     <div className="group flex flex-col">
       <div className="relative mx-auto w-full">
