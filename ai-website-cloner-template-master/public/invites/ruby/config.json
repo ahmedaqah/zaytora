@@ -1,0 +1,74 @@
+{
+  "meta": { "title": "", "description": "" },
+  "layout": { "mode": "ruby" },
+  "theme": { "wine": "#8f1225", "ink": "#3a0f16", "gold": "#c8a24a", "paper": "#faf5ef" },
+  "media": {
+    "cover": "media/cover.mp4", "coverPoster": "media/cover-poster.jpg",
+    "glitter": "media/glitter.mp4", "glitterPoster": "media/glitter-poster.jpg",
+    "hall": "media/hall.mp4", "hallPoster": "media/hall-poster.jpg",
+    "heart": "media/heart.mp4", "heartPoster": "media/heart-poster.jpg",
+    "veil": "media/veil.mp4", "veilPoster": "media/veil-poster.jpg",
+    "music": "", "musicEnabled": false, "musicVolume": 0.5
+  },
+  "hero": { "name1": "Aurelia", "name2": "Sebastian", "connector": "&", "occasion": "Wedding" },
+  "event": { "start": "2027-02-20T19:00", "end": "2027-02-20T23:30", "utcOffset": "+02:00" },
+  "ruby": {
+    "lang": "en", "dir": "ltr",
+    "coverHint": "Tap to open",
+    "glitterTop": "An invitation is hiding under the glitter",
+    "glitterTitle": "Touch the glitter",
+    "glitterSub": "and watch it fall away",
+    "letterTitle": "Dear family and friends",
+    "letterBody": "We have waited for this evening for a long time and we would love to spend it with the people we hold closest. Please join us for a night of music, candlelight and dancing as we promise each other forever.",
+    "dateTitle": "Save the date",
+    "dateSub": "Turn the pages to our day",
+    "dateTime": "Ceremony at",
+    "hallTitle": "An evening in red and gold",
+    "hallSub": "Candlelight, music and the people we love",
+    "venueTitle": "Where we celebrate",
+    "countdownTitle": "Until we say yes",
+    "countdownLabels": ["Days", "Hours", "Minutes", "Seconds"],
+    "dressEyebrow": "Dress code",
+    "dressTitle": "In every shade of red",
+    "colors": [
+      { "name": "Oxblood", "color": "#4a0c16" },
+      { "name": "Garnet", "color": "#7d1424" },
+      { "name": "Carmine", "color": "#a51a2c" },
+      { "name": "Rose", "color": "#c97b82" },
+      { "name": "Blush", "color": "#e4bfbf" },
+      { "name": "Ivory", "color": "#f4e9e4" }
+    ],
+    "her": "Her · long, silk or velvet",
+    "him": "Him · dark tailoring",
+    "dressNote": "The evening is outdoors, on the gravel. Please choose comfortable shoes.",
+    "cta": "Reply to the invitation",
+    "closingText": "With love",
+    "musicLabel": "Music"
+  },
+  "location": {
+    "enabled": true, "venue": "Villa Rosalinde", "address": "Via dei Cipressi 12, Florence",
+    "mapUrl": "", "mapLabel": "Open the map"
+  },
+  "schedule": {
+    "enabled": true, "title": "The evening",
+    "items": [
+      { "time": "7:00 PM", "title": "Welcome drinks" },
+      { "time": "8:00 PM", "title": "The ceremony" },
+      { "time": "9:00 PM", "title": "Dinner and toasts" },
+      { "time": "11:00 PM", "title": "Dancing" }
+    ]
+  },
+  "rsvp": {
+    "enabled": true, "mode": "site", "whatsapp": "", "showGuests": false, "maxGuests": 4,
+    "title": "Will you join us?", "intro": "Kindly reply by the first of May",
+    "nameLabel": "Your full name", "attendLabel": "Will you come?",
+    "yesLabel": "Yes, with pleasure", "noLabel": "Sadly, I can't come", "laterLabel": "I'll reply a little later",
+    "guestsLabel": "Number of guests", "noteLabel": "A note for the couple",
+    "button": "Send my reply", "sendError": "We could not send your reply, please try again.",
+    "nameError": "Please write your name first.",
+    "thanksYes": "Thank you {name}, we can't wait to celebrate with you.",
+    "thanksNo": "Thank you {name}, we will miss you.",
+    "thanksLater": "Thank you {name}, reply whenever you are ready."
+  },
+  "footer": ""
+}
