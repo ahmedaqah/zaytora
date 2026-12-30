@@ -161,16 +161,21 @@
     var $ = function (id) { return document.getElementById(id); }, root = $('inv-root');
     var cover = $('cover'), aud = $('aud'), mbtn = $('music');
     function playMusic() { if (!aud) return; aud.volume = Math.max(0, Math.min(1, +c.media.musicVolume || 0.5)); var p = aud.play(); if (p && p.catch) p.catch(function () {}); if (mbtn) mbtn.setAttribute('aria-pressed', 'true'); }
-    if (mbtn) mbtn.addEventListener('click', function () { if (aud.paused) playMusic(); else { aud.pause(); mbtn.setAttribute('aria-pressed', 'false'); } });
+    if (mbtn) mbtn.addEventListener('click', function () { if (aud.paused) playMusic(); else { userPaused = true; aud.pause(); mbtn.setAttribute('aria-pressed', 'false'); } });
+    var userPaused = false;
     function open() {
       if (!cover || cover.classList.contains('gone')) return;
-      cover.classList.add('gone'); document.body.classList.remove('locked'); playMusic();
-      var cv = cover.querySelector('video');
+      cover.classList.add('gone'); document.body.classList.remove('locked');
+      var cv = cover.querySelector('video'), snd = !!cv && (c.media.coverSound === true || c.media.coverSound === 'true');
+      if (!snd) playMusic();
       if (cv) {
         /* optional cover sound: quieter than the music, faded out as the cover leaves */
         if (c.media.coverSound === true || c.media.coverSound === 'true') {
           var mv = Math.max(0.05, Math.min(1, +c.media.musicVolume || 0.5)), top = mv * Math.max(0.1, Math.min(1, +c.media.coverVolume || 0.6));
           try { cv.muted = false; cv.volume = top; var q = cv.play(); if (q && q.catch) q.catch(function () {}); } catch (e) {}
+          playMusic(); /* film and music start from the same touch */
+          /* some phones pause the music when the film turns audible: bring it back */
+          if (aud) [150, 600, 1500, 3000].forEach(function (ms) { setTimeout(function () { if (aud.paused && !userPaused) { var r = aud.play(); if (r && r.catch) r.catch(function () {}); } }, ms); });
           var t0 = Date.now(), fd = setInterval(function () { var k = Math.min(1, (Date.now() - t0) / 900); try { cv.volume = top * (1 - k); } catch (e) {} if (k >= 1) clearInterval(fd); }, 50);
         }
         setTimeout(function () { cv.pause(); }, 1000);
