@@ -12,7 +12,7 @@
   var DEF = {
     meta: { title: '', description: '' },
     theme: { wine: '#8f1225', ink: '#3a0f16', gold: '#c8a24a', paper: '#faf5ef' },
-    media: { cover: '', coverPoster: '', glitter: '', glitterPoster: '', hall: '', hallPoster: '', heart: '', heartPoster: '', veil: '', veilPoster: '', music: '', musicEnabled: false, musicVolume: 0.5 },
+    media: { cover: '', coverPoster: '', glitter: '', glitterPoster: '', hall: '', hallPoster: '', heart: '', heartPoster: '', veil: '', veilPoster: '', music: '', musicEnabled: false, musicVolume: 0.5, coverSound: false, coverVolume: 0.6 },
     hero: { name1: '', name2: '', connector: '&', occasion: '' },
     event: { start: '', end: '', utcOffset: '+00:00' },
     ruby: { lang: 'en', dir: 'ltr', coverHint: '', glitterTop: '', glitterTitle: '', glitterSub: '', letterTitle: '', letterBody: '', dateTitle: '', dateSub: '', dateTime: '', hallTitle: '', hallSub: '', venueTitle: '', countdownTitle: '', countdownLabels: ['Days', 'Hours', 'Minutes', 'Seconds'], sections: {}, dressEyebrow: '', dressTitle: '', colors: [], her: '', him: '', dressNote: '', cta: '', closingText: '', musicLabel: 'Music' },
@@ -165,7 +165,16 @@
     function open() {
       if (!cover || cover.classList.contains('gone')) return;
       cover.classList.add('gone'); document.body.classList.remove('locked'); playMusic();
-      var cv = cover.querySelector('video'); if (cv) setTimeout(function () { cv.pause(); }, 1000);
+      var cv = cover.querySelector('video');
+      if (cv) {
+        /* optional cover sound: quieter than the music, faded out as the cover leaves */
+        if (c.media.coverSound === true || c.media.coverSound === 'true') {
+          var mv = Math.max(0.05, Math.min(1, +c.media.musicVolume || 0.5)), top = mv * Math.max(0.1, Math.min(1, +c.media.coverVolume || 0.6));
+          try { cv.muted = false; cv.volume = top; var q = cv.play(); if (q && q.catch) q.catch(function () {}); } catch (e) {}
+          var t0 = Date.now(), fd = setInterval(function () { var k = Math.min(1, (Date.now() - t0) / 900); try { cv.volume = top * (1 - k); } catch (e) {} if (k >= 1) clearInterval(fd); }, 50);
+        }
+        setTimeout(function () { cv.pause(); }, 1000);
+      }
     }
     if (cover) {
       document.body.classList.add('locked');

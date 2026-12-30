@@ -18,7 +18,7 @@
     style: { nameScale: 1, textScale: 1 },
     media: {
       coverType: 'video', cover: '', coverPoster: '', bg: '', bgWebm: '', bgPoster: '',
-      music: '', musicEnabled: true, musicVolume: 0.5, customFont: ''
+      music: '', musicEnabled: true, musicVolume: 0.5, coverSound: false, coverVolume: 0.6, customFont: ''
     },
     ui: { coverHint: 'اضغط لفتح الدعوة', scrollHint: 'اسحب للأسفل', musicLabel: 'تشغيل أو إيقاف الموسيقى', ctaText: 'أعجبتك الدعوة؟ اصنع دعوتك الرقمية' },
     hero: {
@@ -1192,7 +1192,10 @@
         cover.classList.add('playing');
         if (!ctx.opts.noAutoMusic) playMusic();
         if (cv) {
-          cv.muted = true;
+          /* optional sound of the cover film: always quieter than the music (a share of its level), and only if the file has an audio track */
+          var cvSound = c.media.coverSound === true || c.media.coverSound === 'true';
+          cv.muted = !cvSound;
+          if (cvSound) { try { cv.volume = Math.max(0, Math.min(1, vol * Math.max(0.1, Math.min(1, Number(c.media.coverVolume) || 0.6)))); } catch (e) { /* ignore */ } }
           var p = cv.play();
           if (p && p.catch) p.catch(function () { reveal(); });
           var d = (cv.duration && isFinite(cv.duration)) ? cv.duration : 8;

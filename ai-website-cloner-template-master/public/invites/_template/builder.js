@@ -645,6 +645,17 @@
 
   /* ---------- build the form ---------- */
 
+  /* sound of the cover film: off by default, always quieter than the music */
+  function coverSoundBox() {
+    if (state.cfg.media.coverVolume == null) state.cfg.media.coverVolume = 0.6;
+    return el('div', { class: 'media' }, [
+      el('b', { text: 'صوت فيديو الغلاف' }),
+      check('تشغيل صوت فيديو الغلاف عند فتح الدعوة', 'media.coverSound'),
+      num('قوة صوت الغلاف كنسبة من الموسيقى (0.2 – 1)', 'media.coverVolume', 0.2, 1, 0.05),
+      el('p', { class: 'hint', text: 'الافتراضي 0.6 أي أضعف من الموسيقى. يعمل فقط إذا كان ملف الفيديو يحتوي مساراً صوتياً، ولا يتغير مستواه على أجهزة iPhone (يعمل بمستوى الجهاز).' })
+    ]);
+  }
+
   /* ---------- "ruby" look: its own form (every text, list, scene and media file is editable) ---------- */
   function buildRubyForm() {
     var F = $('form'); F.innerHTML = '';
@@ -757,7 +768,8 @@
       media('الموسيقى (MP3)', 'music', 'audio/*', 'تبدأ مع أول لمسة على الغلاف. تأكد من أن لديك حق استخدامها.', function (f, show) {
         putFile('music', 'media/music.' + (ext(f.name) || 'mp3'), f); state.cfg.media.musicEnabled = true; show(); schedule();
       }),
-      check('تشغيل الموسيقى', 'media.musicEnabled'), num('مستوى الصوت (0.1 – 1)', 'media.musicVolume', 0.1, 1, 0.05)
+      check('تشغيل الموسيقى', 'media.musicEnabled'), num('مستوى الصوت (0.1 – 1)', 'media.musicVolume', 0.1, 1, 0.05),
+      coverSoundBox()
     ]));
     return F;
   }
@@ -994,7 +1006,8 @@
         putFile('music', 'media/music.' + (ext(f.name) || 'mp3'), f); state.cfg.media.musicEnabled = true; show(); schedule();
       }),
       check('تشغيل الموسيقى', 'media.musicEnabled'),
-      num('مستوى الصوت (0.1 – 1)', 'media.musicVolume', 0.1, 1, 0.05)
+      num('مستوى الصوت (0.1 – 1)', 'media.musicVolume', 0.1, 1, 0.05),
+      coverSoundBox()
     ]));
     return F;
   }

@@ -25,7 +25,9 @@
     "veilPoster": "/invites/ruby/media/veil-poster.jpg",
     "music": "",
     "musicEnabled": false,
-    "musicVolume": 0.5
+    "musicVolume": 0.5,
+    "coverSound": false,
+    "coverVolume": 0.6
   },
   "hero": {
     "name1": "Aurelia",
