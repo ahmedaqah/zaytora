@@ -1073,7 +1073,7 @@
     var $ = function (id) { return document.getElementById(id); };
     if ($('cv')) { var cv0 = $('cv'); on(cv0, 'loadedmetadata', function () { try { if (!cv0.currentTime) cv0.currentTime = 0.01; } catch (e) { /* ignore */ } }); } /* paints the first frame instead of the phone's play glyph */
     var cover = $('cover'), cv = $('cv'), aud = $('aud'), mbtn = $('music'), sh = $('scrollhint'), bg = $('bg');
-    var fade = null, opened = false, userPaused = false;
+    var fade = null, opened = false, userPaused = false, musicStarted = false, resumes = 0;
     live.aud = aud;
 
     /* scroll-down hint */
@@ -1093,11 +1093,13 @@
       if (!aud) return;
       aud.muted = false; try { aud.currentTime = 0; } catch (e) { /* ignore */ } setVol(0);
       var p = aud.play();
-      if (p && p.then) p.then(function () { fadeIn(vol, 3500); }).catch(function () { setUI(false); });
+      if (p && p.then) p.then(function () { musicStarted = true; fadeIn(vol, 3500); }).catch(function () { setUI(false); });
     }
+    /* a phone may pause the music by itself (e.g. when the cover film ends): carry on from the same point, a few times at most; never after the guest paused it */
+    function resumeMusic() { if (aud && aud.paused && !userPaused && !document.hidden) { aud.muted = false; var q = aud.play(); if (q && q.catch) q.catch(function () { /* ignore */ }); } }
     if (aud && mbtn) {
       on(aud, 'play', function () { setUI(true); });
-      on(aud, 'pause', function () { setUI(false); });
+      on(aud, 'pause', function () { setUI(false); if (musicStarted && !userPaused && !aud.ended && !document.hidden && resumes < 8) { resumes++; live.timers.push(setTimeout(resumeMusic, 120)); } });
       on(mbtn, 'click', function () {
         clearInterval(fade);
         if (aud.paused) {
@@ -1203,6 +1205,7 @@
             playMusic();
             var keepMusic = function () { if (aud && aud.paused && !userPaused) { aud.muted = false; var q = aud.play(); if (q && q.catch) q.catch(function () { /* ignore */ }); } };
             on(cv, 'playing', keepMusic);
+            on(cv, 'ended', function () { [0, 250, 700, 1500, 2500].forEach(function (ms) { live.timers.push(setTimeout(keepMusic, ms)); }); });
             [200, 700, 1600, 3200].forEach(function (ms) { live.timers.push(setTimeout(keepMusic, ms)); });
           }
           if (p && p.catch) p.catch(function () { reveal(); });
